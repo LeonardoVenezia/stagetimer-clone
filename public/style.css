@@ -1,0 +1,19 @@
+body{margin:0;font-family:system-ui,sans-serif;background:#111;color:#eee}
+main{max-width:820px;margin:0 auto;padding:16px}
+.home{text-align:center;padding-top:20vh}
+button,input,select{font:inherit;padding:6px 10px;border-radius:6px;border:1px solid #444;background:#222;color:#eee}
+button{cursor:pointer}button:hover{background:#333}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}
+.name{font-size:1.4em;width:100%;box-sizing:border-box}
+.big{font-variant-numeric:tabular-nums;font-weight:700;font-size:22vw;text-align:center;line-height:1}
+.big.sm{font-size:min(20vw,140px);background:#000;border-radius:10px;padding:12px;margin:12px 0}
+.yellow{color:#fc0}.red{color:#f44}.overtime{color:#f44;animation:fl 1s steps(2) infinite}
+.out{height:100vh;display:flex;flex-direction:column;justify-content:center;background:#000}
+.ttl{text-align:center;font-size:4vw;color:#aaa}
+.msg{margin:3vh 4vw;padding:2vh 2vw;border-radius:12px;font-size:6vw;text-align:center;background:#fff;color:#000}
+.msg.green{background:#2a2;color:#fff}.msg.red{background:#d22;color:#fff}.msg.yellow{background:#fc0}
+.flash{animation:fl .6s steps(2) infinite}@keyframes fl{50%{opacity:.15}}
+table{width:100%;border-collapse:collapse}td{padding:3px}tr.cur{background:#1d3a1d}
+td input{width:100%;box-sizing:border-box}
+.agenda li{padding:8px;border-bottom:1px solid #333}.agenda li.cur{background:#1d3a1d}.agenda span{float:right}
+a{color:#6af}

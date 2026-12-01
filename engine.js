@@ -1,0 +1,99 @@
+// Pure timer logic, shared by server and tests. All times in ms.
+import { randomBytes } from 'node:crypto';
+
+export const id = (n = 4) => randomBytes(n).toString('hex');
+
+export function newRoom(name = 'Untitled event') {
+  return {
+    id: id(4), key: id(8), name,
+    timers: [],
+    // run state: which timer, whether running, and elapsed accounting
+    run: { timerId: null, running: false, startedAt: 0, elapsedBase: 0 },
+    message: { text: '', color: 'white', flash: false, visible: false },
+    version: 0,
+  };
+}
+
+export function newTimer({ title = 'Timer', speaker = '', duration = 300, mode = 'countdown', wrapYellow = 60, wrapRed = 15 } = {}) {
+  return { id: id(3), title, speaker, duration: Math.max(0, Math.round(duration)), mode, wrapYellow, wrapRed };
+}
+
+export function elapsed(run, now) {
+  return run.elapsedBase + (run.running ? now - run.startedAt : 0);
+}
+
+// Display model for a timer at `now`.
+export function display(room, now) {
+  const t = room.timers.find(x => x.id === room.run.timerId);
+  if (!t) return { timer: null, text: '--:--', phase: 'idle', remainingMs: 0 };
+  const e = elapsed(room.run, now);
+  const total = t.duration * 1000;
+  if (t.mode === 'clock') return { timer: t, text: null, phase: 'clock', remainingMs: 0 };
+  const remainingMs = t.mode === 'countup' ? e : total - e;
+  let phase = 'normal';
+  if (t.mode === 'countdown') {
+    if (remainingMs < 0) phase = 'overtime';
+    else if (remainingMs <= t.wrapRed * 1000) phase = 'red';
+    else if (remainingMs <= t.wrapYellow * 1000) phase = 'yellow';
+  }
+  return { timer: t, remainingMs, phase, running: room.run.running };
+}
+
+export function fmt(ms, h = true) {
+  const neg = ms < 0; const s = Math.floor(Math.abs(ms) / 1000);
+  const hh = Math.floor(s / 3600), mm = Math.floor((s % 3600) / 60), ss = s % 60;
+  const p = n => String(n).padStart(2, '0');
+  return (neg ? '-' : '') + (hh > 0 || h === 'always' ? `${p(hh)}:` : '') + `${p(mm)}:${p(ss)}`;
+}
+
+// Apply a controller action; returns void, mutates room.
+export function apply(room, a, now = Date.now()) {
+  const run = room.run;
+  const idx = () => room.timers.findIndex(t => t.id === run.timerId);
+  switch (a.type) {
+    case 'rename': room.name = String(a.name || '').slice(0, 120) || room.name; break;
+    case 'addTimer': room.timers.push(newTimer(a.timer || {})); break;
+    case 'updateTimer': {
+      const t = room.timers.find(x => x.id === a.id); if (!t) throw new Error('no such timer');
+      for (const k of ['title', 'speaker', 'mode', 'duration', 'wrapYellow', 'wrapRed'])
+        if (a[k] !== undefined) t[k] = (k === 'title' || k === 'speaker' || k === 'mode') ? String(a[k]).slice(0, 120) : Math.max(0, Math.round(+a[k]));
+      break;
+    }
+    case 'deleteTimer':
+      room.timers = room.timers.filter(t => t.id !== a.id);
+      if (run.timerId === a.id) Object.assign(run, { timerId: null, running: false, startedAt: 0, elapsedBase: 0 });
+      break;
+    case 'move': {
+      const i = room.timers.findIndex(t => t.id === a.id), j = i + (a.dir < 0 ? -1 : 1);
+      if (i < 0 || j < 0 || j >= room.timers.length) break;
+      [room.timers[i], room.timers[j]] = [room.timers[j], room.timers[i]]; break;
+    }
+    case 'start': { // start (or resume) a timer
+      const tid = a.id || run.timerId || room.timers[0]?.id; if (!tid) break;
+      if (tid !== run.timerId) Object.assign(run, { timerId: tid, elapsedBase: 0 });
+      if (!run.running) { run.running = true; run.startedAt = now; }
+      break;
+    }
+    case 'pause': if (run.running) { run.elapsedBase += now - run.startedAt; run.running = false; } break;
+    case 'reset': Object.assign(run, { running: false, elapsedBase: 0, startedAt: 0 }); break;
+    case 'next': case 'prev': {
+      const i = idx(); const j = a.type === 'next' ? i + 1 : i - 1;
+      const t = room.timers[j]; if (!t) break;
+      Object.assign(run, { timerId: t.id, running: true, startedAt: now, elapsedBase: 0 }); break;
+    }
+    case 'adjust': { // add/subtract seconds of remaining time (countdown): shifts elapsed
+      const d = Math.round(+a.seconds || 0) * 1000;
+      run.elapsedBase = run.elapsedBase - d; break;
+    }
+    case 'message': room.message = {
+      text: String(a.text || '').slice(0, 300), color: ['white', 'green', 'red', 'yellow'].includes(a.color) ? a.color : 'white',
+      flash: !!a.flash, visible: !!a.visible && !!a.text,
+    }; break;
+    case 'hideMessage': room.message.visible = false; break;
+    default: throw new Error('unknown action');
+  }
+  room.version++;
+}
+
+// Public (no key) view of a room.
+export const publicRoom = r => ({ id: r.id, name: r.name, timers: r.timers, run: r.run, message: r.message, version: r.version });

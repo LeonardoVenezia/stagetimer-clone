@@ -1,0 +1,21 @@
+# stagetimer-clone
+
+Unofficial, from-scratch clone of a remote-controlled event countdown timer (rundown + confidence monitor + messages). Not affiliated with Stagetimer. No assets or branding copied.
+
+## Run
+    npm start        # http://localhost:3000, no dependencies, Node >= 18
+    npm test
+
+Create a room on the home page. You get a private control link (with key) and public output/agenda links.
+
+## What works (MVP)
+- Rooms with a private control key; public `/output` (fullscreen timer + message) and `/agenda` views
+- Rundown of timers: countdown, count-up, time of day; reorder, edit, delete
+- Start / pause / reset / next / prev, +/-1 min adjust
+- Wrap-up colors (yellow/red) and overtime flashing
+- Messages to the stage (color, flash) shown on output
+- Realtime via Server-Sent Events; clocks synced to server time
+- State persisted to `data.json` (set `DATA_FILE`, `PORT`)
+
+## Not yet
+Accounts, per-timer chimes, scheduled/linked timers, REST API with tokens, Companion/OBS/Stream Deck integrations, desktop app/NDI, per-view customization, multi-instance scaling (state is in memory + one JSON file).

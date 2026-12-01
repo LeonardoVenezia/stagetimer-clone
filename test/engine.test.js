@@ -1,0 +1,40 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { newRoom, newTimer, apply, display, fmt } from '../engine.js';
+
+const mk = () => { const r = newRoom('t'); apply(r, { type: 'addTimer', timer: { title: 'A', duration: 100 } }, 0); apply(r, { type: 'addTimer', timer: { title: 'B', duration: 50 } }, 0); return r; };
+
+test('countdown runs and pauses', () => {
+  const r = mk(); apply(r, { type: 'start' }, 1000);
+  assert.equal(display(r, 11000).remainingMs, 90000);
+  apply(r, { type: 'pause' }, 11000);
+  assert.equal(display(r, 99999).remainingMs, 90000);
+  apply(r, { type: 'start' }, 20000);
+  assert.equal(display(r, 25000).remainingMs, 85000);
+});
+test('wrap-up phases and overtime', () => {
+  const r = mk(); apply(r, { type: 'start' }, 0);
+  assert.equal(display(r, 30000).phase, 'normal');
+  assert.equal(display(r, 45000).phase, 'yellow');
+  assert.equal(display(r, 90000).phase, 'red');
+  const d = display(r, 101000); assert.equal(d.phase, 'overtime'); assert.equal(fmt(d.remainingMs), '-00:01');
+});
+test('next/prev and adjust', () => {
+  const r = mk(); apply(r, { type: 'start' }, 0);
+  apply(r, { type: 'next' }, 5000);
+  assert.equal(display(r, 5000).timer.title, 'B');
+  apply(r, { type: 'adjust', seconds: 60 }, 5000);
+  assert.equal(display(r, 5000).remainingMs, 110000);
+  apply(r, { type: 'prev' }, 6000);
+  assert.equal(display(r, 6000).timer.title, 'A');
+});
+test('delete running timer resets run; bad action throws', () => {
+  const r = mk(); apply(r, { type: 'start' }, 0);
+  apply(r, { type: 'deleteTimer', id: r.run.timerId }, 1);
+  assert.equal(r.run.timerId, null);
+  assert.throws(() => apply(r, { type: 'nope' }));
+});
+test('message validation', () => {
+  const r = mk(); apply(r, { type: 'message', text: 'hi', color: 'bogus', visible: true });
+  assert.equal(r.message.color, 'white'); assert.equal(r.message.visible, true);
+});

@@ -1,0 +1,60 @@
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { newRoom, apply, publicRoom, newTimer } from './engine.js';
+
+const dir = path.dirname(fileURLToPath(import.meta.url));
+const DATA = process.env.DATA_FILE || path.join(dir, 'data.json');
+const PORT = +process.env.PORT || 3000;
+const rooms = new Map();
+try { for (const r of JSON.parse(fs.readFileSync(DATA, 'utf8'))) rooms.set(r.id, r); } catch {}
+let dirty = false;
+setInterval(() => { if (dirty) { fs.writeFileSync(DATA, JSON.stringify([...rooms.values()])); dirty = false; } }, 2000).unref();
+
+const clients = new Map(); // roomId -> Set(res)
+const broadcast = room => {
+  const msg = `data: ${JSON.stringify({ room: publicRoom(room), now: Date.now() })}\n\n`;
+  for (const res of clients.get(room.id) || []) res.write(msg);
+};
+const json = (res, code, obj) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(JSON.stringify(obj)); };
+const body = req => new Promise((ok, no) => {
+  let s = ''; req.on('data', c => { s += c; if (s.length > 1e5) { no(new Error('too large')); req.destroy(); } });
+  req.on('end', () => { try { ok(s ? JSON.parse(s) : {}); } catch (e) { no(e); } });
+});
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css' };
+
+http.createServer(async (req, res) => {
+  const url = new URL(req.url, 'http://x'); const p = url.pathname;
+  try {
+    if (p === '/api/time') return json(res, 200, { now: Date.now() });
+    if (p === '/api/rooms' && req.method === 'POST') {
+      const b = await body(req); const r = newRoom(String(b.name || '').slice(0, 120) || undefined);
+      r.timers.push(newTimer({ title: 'Opening', duration: 300 }), newTimer({ title: 'Keynote', speaker: 'Speaker', duration: 1200 }));
+      rooms.set(r.id, r); dirty = true;
+      return json(res, 201, { id: r.id, key: r.key });
+    }
+    let m;
+    if ((m = p.match(/^\/api\/rooms\/(\w+)\/events$/))) {
+      const room = rooms.get(m[1]); if (!room) return json(res, 404, { error: 'not found' });
+      res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive' });
+      res.write(`data: ${JSON.stringify({ room: publicRoom(room), now: Date.now() })}\n\n`);
+      if (!clients.has(room.id)) clients.set(room.id, new Set());
+      clients.get(room.id).add(res);
+      const ka = setInterval(() => res.write(': ka\n\n'), 20000);
+      req.on('close', () => { clearInterval(ka); clients.get(room.id)?.delete(res); });
+      return;
+    }
+    if ((m = p.match(/^\/api\/rooms\/(\w+)\/action$/)) && req.method === 'POST') {
+      const room = rooms.get(m[1]); if (!room) return json(res, 404, { error: 'not found' });
+      const b = await body(req);
+      if (b.key !== room.key) return json(res, 403, { error: 'bad key' });
+      try { apply(room, b.action || {}); } catch (e) { return json(res, 400, { error: e.message }); }
+      dirty = true; broadcast(room); return json(res, 200, { ok: true });
+    }
+    if (p === '/' || /^\/r\/\w+\/(control|output|agenda)$/.test(p)) { res.writeHead(200, { 'content-type': MIME['.html'] }); return res.end(fs.readFileSync(path.join(dir, 'public/index.html'))); }
+    const f = path.join(dir, 'public', path.basename(p));
+    if (fs.existsSync(f) && fs.statSync(f).isFile()) { res.writeHead(200, { 'content-type': MIME[path.extname(f)] || 'application/octet-stream' }); return res.end(fs.readFileSync(f)); }
+    json(res, 404, { error: 'not found' });
+  } catch (e) { json(res, 500, { error: e.message }); }
+}).listen(PORT, () => console.log(`stagetimer-clone on http://localhost:${PORT}`));
