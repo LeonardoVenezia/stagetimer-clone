@@ -51,6 +51,7 @@ function render() {
         <td><button data-a="startid">▶</button></td>
         <td><input data-f="title" value="${esc(t.title)}"></td><td><input data-f="speaker" value="${esc(t.speaker)}" placeholder="speaker"></td>
         <td><input data-f="duration" type="number" min="0" value="${t.duration}" title="seconds" style="width:5em"></td>
+        <td title="auto-start next"><input data-f="linked" type="checkbox" ${t.linked ? 'checked' : ''} style="width:auto"></td>
         <td><select data-f="mode">${['countdown', 'countup', 'clock'].map(m => `<option ${m === t.mode ? 'selected' : ''}>${m}</option>`).join('')}</select></td>
         <td><button data-a="up">↑</button><button data-a="down">↓</button><button data-a="del">✕</button></td></tr>`).join('')}</table>
       <button data-a="add">+ Add timer</button>
@@ -65,8 +66,12 @@ function render() {
   }
   tick();
 }
+let lastPhase = null;
+function beep(f, ms) { try { const c = beep.c ||= new AudioContext(); const o = c.createOscillator(); o.frequency.value = f; o.connect(c.destination); o.start(); o.stop(c.currentTime + ms / 1000); } catch {} }
 function tick() {
   const d = display(room, now()); const big = $('#big'); if (!big) return;
+  const key2 = (d.timer?.id || '') + d.phase;
+  if (parts[2] === 'output' && key2 !== lastPhase) { if (lastPhase !== null && d.running) { if (d.phase === 'red') beep(660, 200); if (d.phase === 'overtime') beep(440, 600); } lastPhase = key2; }
   big.textContent = timerText(d); big.className = 'big ' + (parts[2] === 'output' ? '' : 'sm ') + (d.phase || '');
   const t = $('#ttl'); if (t) t.textContent = d.timer ? `${d.timer.title}${d.timer.speaker ? ' · ' + d.timer.speaker : ''}` : '';
 }
@@ -85,5 +90,5 @@ function bindControls() {
     else if (a === 'show') act({ type: 'message', text: $('#mt').value, color: $('#mc').value, flash: $('#mf').checked, visible: true });
     else if (a === 'hide') act({ type: 'hideMessage' });
   });
-  app.querySelectorAll('[data-f]').forEach(i => i.onchange = () => act({ type: 'updateTimer', id: i.closest('tr').dataset.id, [i.dataset.f]: i.value }));
+  app.querySelectorAll('[data-f]').forEach(i => i.onchange = () => act({ type: 'updateTimer', id: i.closest('tr').dataset.id, [i.dataset.f]: i.type === 'checkbox' ? i.checked : i.value }));
 }

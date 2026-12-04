@@ -14,8 +14,8 @@ export function newRoom(name = 'Untitled event') {
   };
 }
 
-export function newTimer({ title = 'Timer', speaker = '', duration = 300, mode = 'countdown', wrapYellow = 60, wrapRed = 15 } = {}) {
-  return { id: id(3), title, speaker, duration: Math.max(0, Math.round(duration)), mode, wrapYellow, wrapRed };
+export function newTimer({ title = 'Timer', speaker = '', duration = 300, mode = 'countdown', wrapYellow = 60, wrapRed = 15, linked = false } = {}) {
+  return { id: id(3), title, speaker, duration: Math.max(0, Math.round(duration)), mode, wrapYellow, wrapRed, linked: !!linked };
 }
 
 export function elapsed(run, now) {
@@ -55,8 +55,8 @@ export function apply(room, a, now = Date.now()) {
     case 'addTimer': room.timers.push(newTimer(a.timer || {})); break;
     case 'updateTimer': {
       const t = room.timers.find(x => x.id === a.id); if (!t) throw new Error('no such timer');
-      for (const k of ['title', 'speaker', 'mode', 'duration', 'wrapYellow', 'wrapRed'])
-        if (a[k] !== undefined) t[k] = (k === 'title' || k === 'speaker' || k === 'mode') ? String(a[k]).slice(0, 120) : Math.max(0, Math.round(+a[k]));
+      for (const k of ['title', 'speaker', 'mode', 'duration', 'wrapYellow', 'wrapRed', 'linked'])
+        if (a[k] !== undefined) t[k] = k === 'linked' ? (a[k] === true || a[k] === 'true') : (k === 'title' || k === 'speaker' || k === 'mode') ? String(a[k]).slice(0, 120) : Math.max(0, Math.round(+a[k]));
       break;
     }
     case 'deleteTimer':
@@ -97,3 +97,20 @@ export function apply(room, a, now = Date.now()) {
 
 // Public (no key) view of a room.
 export const publicRoom = r => ({ id: r.id, name: r.name, timers: r.timers, run: r.run, message: r.message, version: r.version });
+
+// Linked timers: when a running countdown reaches zero and it is `linked`,
+// start the next timer at the exact moment the previous one ended (no drift).
+// Returns true if the room changed.
+export function autoAdvance(room, now = Date.now()) {
+  let changed = false;
+  for (let guard = 0; guard < 50; guard++) {
+    const run = room.run; if (!run.running) break;
+    const i = room.timers.findIndex(t => t.id === run.timerId); const t = room.timers[i];
+    if (!t || !t.linked || t.mode !== 'countdown' || !room.timers[i + 1]) break;
+    const endAt = run.startedAt + t.duration * 1000 - run.elapsedBase;
+    if (now < endAt) break;
+    Object.assign(run, { timerId: room.timers[i + 1].id, startedAt: endAt, elapsedBase: 0 });
+    room.version++; changed = true;
+  }
+  return changed;
+}

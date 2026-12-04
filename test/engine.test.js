@@ -38,3 +38,17 @@ test('message validation', () => {
   const r = mk(); apply(r, { type: 'message', text: 'hi', color: 'bogus', visible: true });
   assert.equal(r.message.color, 'white'); assert.equal(r.message.visible, true);
 });
+
+import { autoAdvance } from '../engine.js';
+test('linked timer advances at exact end time, chaining', () => {
+  const r = newRoom('t');
+  apply(r, { type: 'addTimer', timer: { title: 'A', duration: 10, linked: true } }, 0);
+  apply(r, { type: 'addTimer', timer: { title: 'B', duration: 5, linked: true } }, 0);
+  apply(r, { type: 'addTimer', timer: { title: 'C', duration: 5 } }, 0);
+  apply(r, { type: 'start' }, 1000);
+  assert.equal(autoAdvance(r, 10999), false);
+  assert.equal(autoAdvance(r, 17000), true); // A ended at 11000, B at 16000 -> C running
+  assert.equal(display(r, 17000).timer.title, 'C');
+  assert.equal(display(r, 17000).remainingMs, 4000);
+  assert.equal(autoAdvance(r, 99000), false); // C not linked, stays
+});

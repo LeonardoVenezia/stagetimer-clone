@@ -2,7 +2,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { newRoom, apply, publicRoom, newTimer } from './engine.js';
+import { newRoom, apply, publicRoom, newTimer, autoAdvance } from './engine.js';
 
 const dir = path.dirname(fileURLToPath(import.meta.url));
 const DATA = process.env.DATA_FILE || path.join(dir, 'data.json');
@@ -12,7 +12,8 @@ try { for (const r of JSON.parse(fs.readFileSync(DATA, 'utf8'))) rooms.set(r.id,
 let dirty = false;
 setInterval(() => { if (dirty) { fs.writeFileSync(DATA, JSON.stringify([...rooms.values()])); dirty = false; } }, 2000).unref();
 
-const clients = new Map(); // roomId -> Set(res)
+const clients = new Map();
+setInterval(() => { for (const r of rooms.values()) if (autoAdvance(r)) { dirty = true; broadcast(r); } }, 250).unref(); // roomId -> Set(res)
 const broadcast = room => {
   const msg = `data: ${JSON.stringify({ room: publicRoom(room), now: Date.now() })}\n\n`;
   for (const res of clients.get(room.id) || []) res.write(msg);

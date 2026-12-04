@@ -14,8 +14,9 @@ Create a room on the home page. You get a private control link (with key) and pu
 - Start / pause / reset / next / prev, +/-1 min adjust
 - Wrap-up colors (yellow/red) and overtime flashing
 - Messages to the stage (color, flash) shown on output
+- Linked timers (auto-start next at exact end) and output-screen beeps (red zone, overtime)
 - Realtime via Server-Sent Events; clocks synced to server time
 - State persisted to `data.json` (set `DATA_FILE`, `PORT`)
 
 ## Not yet
-Accounts, per-timer chimes, scheduled/linked timers, REST API with tokens, Companion/OBS/Stream Deck integrations, desktop app/NDI, per-view customization, multi-instance scaling (state is in memory + one JSON file).
+Accounts, scheduled start times, REST API with tokens, Companion/OBS/Stream Deck integrations, desktop app/NDI, per-view customization, multi-instance scaling (state is in memory + one JSON file).
