@@ -89,6 +89,12 @@ export function apply(room, a, now = Date.now()) {
       text: String(a.text || '').slice(0, 300), color: ['white', 'green', 'red', 'yellow'].includes(a.color) ? a.color : 'white',
       flash: !!a.flash, visible: !!a.visible && !!a.text,
     }; break;
+    case 'schedule': { // start timer `id` at absolute epoch ms `at` (null clears)
+      if (a.at == null) { room.schedule = null; break; }
+      if (!room.timers.some(t => t.id === a.id)) throw new Error('no such timer');
+      const at = Math.round(+a.at); if (!Number.isFinite(at)) throw new Error('bad time');
+      room.schedule = { id: a.id, at }; break;
+    }
     case 'hideMessage': room.message.visible = false; break;
     default: throw new Error('unknown action');
   }
@@ -96,13 +102,19 @@ export function apply(room, a, now = Date.now()) {
 }
 
 // Public (no key) view of a room.
-export const publicRoom = r => ({ id: r.id, name: r.name, timers: r.timers, run: r.run, message: r.message, version: r.version });
+export const publicRoom = r => ({ schedule: r.schedule || null, id: r.id, name: r.name, timers: r.timers, run: r.run, message: r.message, version: r.version });
 
 // Linked timers: when a running countdown reaches zero and it is `linked`,
 // start the next timer at the exact moment the previous one ended (no drift).
 // Returns true if the room changed.
 export function autoAdvance(room, now = Date.now()) {
   let changed = false;
+  const s = room.schedule;
+  if (s && now >= s.at) {
+    room.schedule = null;
+    if (room.timers.some(t => t.id === s.id)) Object.assign(room.run, { timerId: s.id, running: true, startedAt: s.at, elapsedBase: 0 });
+    room.version++; changed = true;
+  }
   for (let guard = 0; guard < 50; guard++) {
     const run = room.run; if (!run.running) break;
     const i = room.timers.findIndex(t => t.id === run.timerId); const t = room.timers[i];

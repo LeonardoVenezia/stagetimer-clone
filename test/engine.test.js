@@ -52,3 +52,14 @@ test('linked timer advances at exact end time, chaining', () => {
   assert.equal(display(r, 17000).remainingMs, 4000);
   assert.equal(autoAdvance(r, 99000), false); // C not linked, stays
 });
+
+test('scheduled start fires at its time, once', () => {
+  const r = newRoom('t');
+  apply(r, { type: 'addTimer', timer: { title: 'A', duration: 10 } }, 0);
+  apply(r, { type: 'schedule', id: r.timers[0].id, at: 5000 }, 0);
+  assert.equal(autoAdvance(r, 4999), false);
+  assert.equal(autoAdvance(r, 6000), true);
+  assert.equal(display(r, 6000).remainingMs, 9000);
+  assert.equal(r.schedule, null);
+  assert.throws(() => apply(r, { type: 'schedule', id: 'zz', at: 1 }));
+});

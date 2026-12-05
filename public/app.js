@@ -48,7 +48,7 @@ function render() {
       </div>
       <h3>Rundown</h3>
       <table>${room.timers.map(t => `<tr class="${t.id === room.run.timerId ? 'cur' : ''}" data-id="${t.id}">
-        <td><button data-a="startid">▶</button></td>
+        <td><button data-a="startid">▶</button><button data-a="sched" title="schedule start (HH:MM today/tomorrow)">⏰</button></td>
         <td><input data-f="title" value="${esc(t.title)}"></td><td><input data-f="speaker" value="${esc(t.speaker)}" placeholder="speaker"></td>
         <td><input data-f="duration" type="number" min="0" value="${t.duration}" title="seconds" style="width:5em"></td>
         <td title="auto-start next"><input data-f="linked" type="checkbox" ${t.linked ? 'checked' : ''} style="width:auto"></td>
@@ -61,7 +61,7 @@ function render() {
         <label><input type="checkbox" id="mf" ${room.message.flash ? 'checked' : ''}> flash</label>
         <button data-a="show">Show</button><button data-a="hide">Hide</button></div>
       <h3>Share</h3>
-      <p>Output (stage): <a href="${base}/output" target="_blank">${base}/output</a><br>Agenda: <a href="${base}/agenda" target="_blank">${base}/agenda</a><br>Control (keep private): ${base}/control?key=${key}</p></main>`;
+      <p>Output (stage): <a href="${base}/output" target="_blank">${base}/output</a><br>Agenda: <a href="${base}/agenda" target="_blank">${base}/agenda</a><br>Scheduled: ${room.schedule ? new Date(room.schedule.at).toLocaleString() : 'none'}<br>Control (keep private): ${base}/control?key=${key}</p></main>`;
     bindControls();
   }
   tick();
@@ -83,6 +83,8 @@ function bindControls() {
     else if (a === 'pause' || a === 'reset' || a === 'next' || a === 'prev') act({ type: a });
     else if (a === 'adj') act({ type: 'adjust', seconds: +b.dataset.s });
     else if (a === 'startid') act({ type: 'start', id });
+    else if (a === 'sched') { const v = prompt('Start at (HH:MM, 24h; empty clears)'); if (v === null) return; const mm = v.match(/^(\d{1,2}):(\d{2})$/);
+      if (!v) act({ type: 'schedule', at: null }); else if (mm) { const d = new Date(now()); d.setHours(+mm[1], +mm[2], 0, 0); if (d.getTime() <= now()) d.setDate(d.getDate() + 1); act({ type: 'schedule', id, at: d.getTime() }); } }
     else if (a === 'up') act({ type: 'move', id, dir: -1 });
     else if (a === 'down') act({ type: 'move', id, dir: 1 });
     else if (a === 'del') act({ type: 'deleteTimer', id });

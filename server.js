@@ -26,8 +26,12 @@ const body = req => new Promise((ok, no) => {
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css' };
 
 http.createServer(async (req, res) => {
-  const url = new URL(req.url, 'http://x'); const p = url.pathname;
+  const url = new URL(req.url, 'http://x'); const p = url.pathname; let m;
   try {
+    if ((m = p.match(/^\/api\/v1\/rooms\/(\w+)$/)) && req.method === 'GET') { // read-only public state
+      const room = rooms.get(m[1]); if (!room) return json(res, 404, { error: 'not found' });
+      return json(res, 200, { room: publicRoom(room), now: Date.now() });
+    }
     if (p === '/api/time') return json(res, 200, { now: Date.now() });
     if (p === '/api/rooms' && req.method === 'POST') {
       const b = await body(req); const r = newRoom(String(b.name || '').slice(0, 120) || undefined);
@@ -35,7 +39,6 @@ http.createServer(async (req, res) => {
       rooms.set(r.id, r); dirty = true;
       return json(res, 201, { id: r.id, key: r.key });
     }
-    let m;
     if ((m = p.match(/^\/api\/rooms\/(\w+)\/events$/))) {
       const room = rooms.get(m[1]); if (!room) return json(res, 404, { error: 'not found' });
       res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive' });
