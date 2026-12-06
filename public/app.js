@@ -14,6 +14,8 @@ if (!parts.length) {
     location.href = `/r/${r.id}/control?key=${r.key}`;
   };
 } else {
+  // initial state over plain fetch so first paint does not depend on SSE
+  fetch(`/api/v1/rooms/${parts[1]}`).then(r => r.json()).then(d => { if (d.room && !room) { offset = d.now - Date.now(); room = d.room; render(); } }).catch(() => {});
   const es = new EventSource(`/api/rooms/${parts[1]}/events`);
   es.onmessage = e => { const d = JSON.parse(e.data); offset = d.now - Date.now(); room = d.room; render(); };
   setInterval(() => room && tick(), 200);
@@ -46,7 +48,7 @@ function render() {
         <button data-a="reset">↺ Reset</button><button data-a="next">Next ⏭</button>
         <button data-a="adj" data-s="60">+1m</button><button data-a="adj" data-s="-60">-1m</button>
       </div>
-      <h3>Rundown</h3>
+      <h3>Rundown <small style="font-weight:400;color:#999">(checkbox = auto-start next)</small></h3>
       <table>${room.timers.map(t => `<tr class="${t.id === room.run.timerId ? 'cur' : ''}" data-id="${t.id}">
         <td><button data-a="startid">▶</button><button data-a="sched" title="schedule start (HH:MM today/tomorrow)">⏰</button></td>
         <td><input data-f="title" value="${esc(t.title)}"></td><td><input data-f="speaker" value="${esc(t.speaker)}" placeholder="speaker"></td>

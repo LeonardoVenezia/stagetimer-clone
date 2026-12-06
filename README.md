@@ -21,3 +21,7 @@ Create a room on the home page. You get a private control link (with key) and pu
 
 ## Not yet
 Accounts, REST API with tokens, Companion/OBS/Stream Deck integrations, desktop app/NDI, per-view customization, multi-instance scaling (state is in memory + one JSON file).
+
+## API
+- `GET /api/v1/rooms/:id` read-only state (no auth)
+- `POST /api/v1/rooms/:id/actions` with header `Authorization: Bearer <control key>` and a JSON action, e.g. `{"type":"start"}`, `{"type":"next"}`, `{"type":"adjust","seconds":60}`, `{"type":"message","text":"Wrap up","color":"red","flash":true,"visible":true}`. Types: rename, addTimer, updateTimer, deleteTimer, move, start, pause, reset, next, prev, adjust, schedule, message, hideMessage.

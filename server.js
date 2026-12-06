@@ -32,6 +32,14 @@ http.createServer(async (req, res) => {
       const room = rooms.get(m[1]); if (!room) return json(res, 404, { error: 'not found' });
       return json(res, 200, { room: publicRoom(room), now: Date.now() });
     }
+    if ((m = p.match(/^\/api\/v1\/rooms\/(\w+)\/actions$/)) && req.method === 'POST') { // Bearer-token action API
+      const room = rooms.get(m[1]); if (!room) return json(res, 404, { error: 'not found' });
+      const tok = (req.headers.authorization || '').replace(/^Bearer\s+/i, '');
+      if (tok !== room.key) return json(res, 401, { error: 'invalid token' });
+      const b = await body(req);
+      try { apply(room, b); } catch (e) { return json(res, 400, { error: e.message }); }
+      dirty = true; broadcast(room); return json(res, 200, { ok: true, room: publicRoom(room) });
+    }
     if (p === '/api/time') return json(res, 200, { now: Date.now() });
     if (p === '/api/rooms' && req.method === 'POST') {
       const b = await body(req); const r = newRoom(String(b.name || '').slice(0, 120) || undefined);

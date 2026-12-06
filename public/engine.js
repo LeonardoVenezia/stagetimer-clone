@@ -1,7 +1,7 @@
 // Pure timer logic, shared by server and tests. All times in ms.
-import { randomBytes } from 'node:crypto';
 
-export const id = (n = 4) => randomBytes(n).toString('hex');
+// Web Crypto: works in both Node >= 18 and browsers (this file is served to the client).
+export const id = (n = 4) => Array.from(globalThis.crypto.getRandomValues(new Uint8Array(n)), b => b.toString(16).padStart(2, '0')).join('');
 
 export function newRoom(name = 'Untitled event') {
   return {
