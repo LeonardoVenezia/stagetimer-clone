@@ -1,7 +1,11 @@
 import { display, fmt } from '/engine.js';
 const $ = s => document.querySelector(s), app = $('#app');
 const parts = location.pathname.split('/').filter(Boolean); // r, id, view
-const key = new URLSearchParams(location.search).get('key');
+const qs = new URLSearchParams(location.search);
+const key = qs.get('key');
+// Output view options: ?theme=dark|light|green  &title=0 (hide title)  &size=10..100 (vw)
+const opt = { theme: ['light', 'green'].includes(qs.get('theme')) ? qs.get('theme') : 'dark', title: qs.get('title') !== '0',
+  size: Math.min(100, Math.max(10, +qs.get('size') || 22)) };
 let room = null, offset = 0;
 const now = () => Date.now() + offset;
 const act = action => fetch(`/api/rooms/${parts[1]}/action`, { method: 'POST', body: JSON.stringify({ key, action }) });
@@ -33,7 +37,7 @@ function render() {
   document.title = room.name;
   const view = parts[2];
   if (view === 'output') {
-    app.innerHTML = `<div class="out"><div id="big" class="big"></div><div id="ttl" class="ttl"></div>${msgHtml()}</div>`;
+    app.innerHTML = `<div class="out ${opt.theme}"><div id="big" class="big" style="font-size:${opt.size}vw"></div>${opt.title ? '<div id="ttl" class="ttl"></div>' : ''}${msgHtml()}</div>`;
   } else if (view === 'agenda') {
     app.innerHTML = `<main><h1>${esc(room.name)}</h1><ol class="agenda">${room.timers.map(t =>
       `<li class="${t.id === room.run.timerId ? 'cur' : ''}"><b>${esc(t.title)}</b> ${esc(t.speaker)} <span>${fmt(t.duration * 1000)}</span></li>`).join('')}</ol>${msgHtml()}</main>`;
@@ -50,7 +54,7 @@ function render() {
       </div>
       <h3>Rundown <small style="font-weight:400;color:#999">(checkbox = auto-start next)</small></h3>
       <table>${room.timers.map(t => `<tr class="${t.id === room.run.timerId ? 'cur' : ''}" data-id="${t.id}">
-        <td><button data-a="startid">▶</button><button data-a="sched" title="schedule start (HH:MM today/tomorrow)">⏰</button></td>
+        <td><button data-a="startid">▶</button><button data-a="sched" title="schedule start (HH:MM today/tomorrow)">At</button></td>
         <td><input data-f="title" value="${esc(t.title)}"></td><td><input data-f="speaker" value="${esc(t.speaker)}" placeholder="speaker"></td>
         <td><input data-f="duration" type="number" min="0" value="${t.duration}" title="seconds" style="width:5em"></td>
         <td title="auto-start next"><input data-f="linked" type="checkbox" ${t.linked ? 'checked' : ''} style="width:auto"></td>
@@ -63,7 +67,7 @@ function render() {
         <label><input type="checkbox" id="mf" ${room.message.flash ? 'checked' : ''}> flash</label>
         <button data-a="show">Show</button><button data-a="hide">Hide</button></div>
       <h3>Share</h3>
-      <p>Output (stage): <a href="${base}/output" target="_blank">${base}/output</a><br>Agenda: <a href="${base}/agenda" target="_blank">${base}/agenda</a><br>Scheduled: ${room.schedule ? new Date(room.schedule.at).toLocaleString() : 'none'}<br>Control (keep private): ${base}/control?key=${key}</p></main>`;
+      <p>Output (stage): <a href="${base}/output" target="_blank">${base}/output</a> <small>(options: ?theme=light|green &amp;title=0 &amp;size=10-100)</small><br>Agenda: <a href="${base}/agenda" target="_blank">${base}/agenda</a><br>Scheduled: ${room.schedule ? new Date(room.schedule.at).toLocaleString() : 'none'}<br>Control (keep private): ${base}/control?key=${key}</p></main>`;
     bindControls();
   }
   tick();
@@ -75,6 +79,7 @@ function tick() {
   const key2 = (d.timer?.id || '') + d.phase;
   if (parts[2] === 'output' && key2 !== lastPhase) { if (lastPhase !== null && d.running) { if (d.phase === 'red') beep(660, 200); if (d.phase === 'overtime') beep(440, 600); } lastPhase = key2; }
   big.textContent = timerText(d); big.className = 'big ' + (parts[2] === 'output' ? '' : 'sm ') + (d.phase || '');
+  if (parts[2] === 'output') document.body.className = opt.theme;
   const t = $('#ttl'); if (t) t.textContent = d.timer ? `${d.timer.title}${d.timer.speaker ? ' · ' + d.timer.speaker : ''}` : '';
 }
 function bindControls() {

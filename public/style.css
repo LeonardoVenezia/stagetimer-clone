@@ -18,3 +18,7 @@ td input{width:100%;box-sizing:border-box}
 .agenda li{padding:8px;border-bottom:1px solid #333}.agenda li.cur{background:#1d3a1d}.agenda span{float:right}
 a{color:#6af}
 td:first-child,td:last-child{white-space:nowrap;width:1%}
+.out.light{background:#fff}.out.light .big{color:#111}.out.light .ttl{color:#555}
+.out.green{background:#0b0}.out.green .big{color:#000}.out.green .ttl{color:#030}
+body.light{background:#fff}body.green{background:#0b0}
+.out.light .big.yellow{color:#b80}.out.light .big.red,.out.light .big.overtime{color:#c00}
