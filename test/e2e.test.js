@@ -1,0 +1,48 @@
+// Real-browser end-to-end test over the Chrome DevTools Protocol (no deps).
+// Skipped when no Chrome/Chromium binary or no global WebSocket (Node >= 22).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { spawn, execSync } from 'node:child_process';
+import { once } from 'node:events';
+
+const chrome = ['google-chrome', 'chromium', 'chromium-browser'].find(b => { try { execSync(`which ${b}`, { stdio: 'ignore' }); return true; } catch { return false; } });
+const skip = !chrome || typeof WebSocket === 'undefined' ? 'needs Chrome and Node >= 22' : false;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+async function page(port, url) {
+  const t = await (await fetch(`http://localhost:${port}/json/new?${encodeURIComponent(url)}`, { method: 'PUT' })).json();
+  const ws = new WebSocket(t.webSocketDebuggerUrl); await once(ws, 'open');
+  let n = 0; const pend = new Map();
+  ws.onmessage = m => { const d = JSON.parse(m.data); pend.get(d.id)?.(d); };
+  const ev = expr => new Promise(res => { const id = ++n; pend.set(id, res); ws.send(JSON.stringify({ id, method: 'Runtime.evaluate', params: { expression: expr, returnByValue: true } })); }).then(d => d.result?.result?.value);
+  return { ev, close: () => ws.close() };
+}
+
+test('control page drives output page in a real browser', { skip, timeout: 60000 }, async () => {
+  const sp = 3300 + Math.floor(Math.random() * 300), cp = sp + 400;
+  const srv = spawn('node', ['server.js'], { env: { ...process.env, PORT: sp, DATA_FILE: `/tmp/e2e-${sp}.json` } });
+  await once(srv.stdout, 'data');
+  const br = spawn(chrome, ['--headless=new', '--no-sandbox', '--disable-gpu', `--remote-debugging-port=${cp}`, `--user-data-dir=/tmp/e2e-chrome-${cp}`, 'about:blank'], { stdio: 'ignore' });
+  try {
+    for (let i = 0; i < 50; i++) { try { await fetch(`http://localhost:${cp}/json/version`); break; } catch { await sleep(200); } }
+    const { id, key } = await (await fetch(`http://localhost:${sp}/api/rooms`, { method: 'POST', body: '{}' })).json();
+    const ctl = await page(cp, `http://localhost:${sp}/r/${id}/control?key=${key}`);
+    const out = await page(cp, `http://localhost:${sp}/r/${id}/output`);
+    await sleep(1500);
+    assert.equal(await out.ev(`document.querySelector('#big')?.textContent`), '--:--', 'idle output before start');
+    await ctl.ev(`document.querySelector('button[data-a=start]').click()`);
+    await sleep(1500);
+    const running = await out.ev(`document.querySelector('#big').textContent`);
+    assert.match(running, /^0[45]:\d\d$/, `output counts down after Start, got ${running}`);
+    await ctl.ev(`document.querySelector('#mt').value='Wrap up'; document.querySelector('button[data-a=show]').click()`);
+    await sleep(1000);
+    assert.equal(await out.ev(`document.querySelector('.msg')?.textContent`), 'Wrap up');
+    await ctl.ev(`document.querySelector('button[data-a=hide]').click()`);
+    await sleep(1000);
+    assert.equal(await out.ev(`document.querySelector('.msg') === null`), true);
+    await ctl.ev(`document.querySelector('button[data-a=next]').click()`);
+    await sleep(1000);
+    assert.equal(await out.ev(`document.querySelector('#ttl').textContent`), 'Keynote · Speaker');
+    ctl.close(); out.close();
+  } finally { br.kill(); srv.kill(); }
+});

@@ -4,7 +4,7 @@ Unofficial, from-scratch clone of a remote-controlled event countdown timer (run
 
 ## Run
     npm start        # http://localhost:3000, no dependencies, Node >= 18
-    npm test
+    npm test         # unit + API + real-browser e2e (e2e needs Chrome and Node >= 22; skipped otherwise)
 
 Create a room on the home page. You get a private control link (with key) and public output/agenda links.
 
