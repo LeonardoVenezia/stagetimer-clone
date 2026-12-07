@@ -20,7 +20,7 @@ Create a room on the home page. You get a private control link (with key) and pu
 - Linked timers (auto-start next at exact end) and output-screen beeps (red zone, overtime)
 - Scheduled start (⏰ per timer) and read-only JSON state at GET /api/v1/rooms/:id
 - Realtime via Server-Sent Events; clocks synced to server time
-- State persisted to `data.json` (set `DATA_FILE`, `PORT`)
+- State persisted to `data.json` (atomic writes, flushed on SIGTERM/SIGINT; set `DATA_FILE`, `PORT`)
 
 ## Not yet
 Accounts, REST API with tokens, Companion/OBS/Stream Deck integrations, desktop app/NDI, per-view customization, multi-instance scaling (state is in memory + one JSON file).

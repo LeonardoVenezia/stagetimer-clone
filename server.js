@@ -8,9 +8,17 @@ const dir = path.dirname(fileURLToPath(import.meta.url));
 const DATA = process.env.DATA_FILE || path.join(dir, 'data.json');
 const PORT = +process.env.PORT || 3000;
 const rooms = new Map();
-try { for (const r of JSON.parse(fs.readFileSync(DATA, 'utf8'))) rooms.set(r.id, r); } catch {}
+try { for (const r of JSON.parse(fs.readFileSync(DATA, 'utf8'))) rooms.set(r.id, r); }
+catch (e) { if (e.code !== 'ENOENT') console.error('could not load', DATA, e.message); }
 let dirty = false;
-setInterval(() => { if (dirty) { fs.writeFileSync(DATA, JSON.stringify([...rooms.values()])); dirty = false; } }, 2000).unref();
+// Atomic save (write temp file, then rename) so a crash mid-write cannot corrupt data.json.
+function save() {
+  if (!dirty) return;
+  const tmp = DATA + '.tmp';
+  fs.writeFileSync(tmp, JSON.stringify([...rooms.values()])); fs.renameSync(tmp, DATA); dirty = false;
+}
+setInterval(save, 2000).unref();
+for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => { save(); process.exit(0); });
 
 const clients = new Map();
 setInterval(() => { for (const r of rooms.values()) if (autoAdvance(r)) { dirty = true; broadcast(r); } }, 250).unref(); // roomId -> Set(res)
