@@ -43,6 +43,13 @@ test('control page drives output page in a real browser', { skip, timeout: 60000
     await ctl.ev(`document.querySelector('button[data-a=next]').click()`);
     await sleep(1000);
     assert.equal(await out.ev(`document.querySelector('#ttl').textContent`), 'Keynote · Speaker');
+    // keyboard shortcuts: Space pauses, then resumes
+    const press = k => ctl.ev(`document.dispatchEvent(new KeyboardEvent('keydown',{key:${JSON.stringify(k)},bubbles:true}))`);
+    await press(' '); await sleep(800);
+    const p1 = await out.ev(`document.querySelector('#big').textContent`); await sleep(1500);
+    assert.equal(await out.ev(`document.querySelector('#big').textContent`), p1, 'paused via Space');
+    await press('ArrowUp'); await sleep(800);
+    assert.notEqual(await out.ev(`document.querySelector('#big').textContent`), p1, '+1 min via ArrowUp');
     ctl.close(); out.close();
   } finally { br.kill(); srv.kill(); }
 });

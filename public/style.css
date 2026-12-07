@@ -22,3 +22,4 @@ td:first-child,td:last-child{white-space:nowrap;width:1%}
 .out.green{background:#0b0}.out.green .big{color:#000}.out.green .ttl{color:#030}
 body.light{background:#fff}body.green{background:#0b0}
 .out.light .big.yellow{color:#b80}.out.light .big.red,.out.light .big.overtime{color:#c00}
+body{overflow-x:hidden}

@@ -14,6 +14,8 @@ Create a room on the home page. You get a private control link (with key) and pu
 - Start / pause / reset / next / prev, +/-1 min adjust
 - Wrap-up colors (yellow/red) and overtime flashing
 - Output options via query string: `?theme=light|green&title=0&size=10-100` (green for chroma key)
+- Keyboard shortcuts on the control page (Space, N, P, R, arrows)
+- Time-of-day timers (mode `clock`) show the local clock on the output
 - Messages to the stage (color, flash) shown on output
 - Linked timers (auto-start next at exact end) and output-screen beeps (red zone, overtime)
 - Scheduled start (⏰ per timer) and read-only JSON state at GET /api/v1/rooms/:id
