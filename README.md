@@ -28,3 +28,6 @@ Accounts, REST API with tokens, Companion/OBS/Stream Deck integrations, desktop 
 ## API
 - `GET /api/v1/rooms/:id` read-only state (no auth)
 - `POST /api/v1/rooms/:id/actions` with header `Authorization: Bearer <control key>` and a JSON action, e.g. `{"type":"start"}`, `{"type":"next"}`, `{"type":"adjust","seconds":60}`, `{"type":"message","text":"Wrap up","color":"red","flash":true,"visible":true}`. Types: rename, addTimer, updateTimer, deleteTimer, move, start, pause, reset, next, prev, adjust, schedule, message, hideMessage.
+
+## License
+[PolyForm Noncommercial 1.0.0](LICENSE): free for noncommercial use; commercial use needs the author's permission. Source-available, not OSI open source.
