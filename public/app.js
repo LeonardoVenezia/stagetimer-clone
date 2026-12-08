@@ -1,8 +1,12 @@
 import { display, fmt, parseDuration } from '/engine.js';
+import { LANGS, lang, initLang, setLang, t } from '/i18n.js';
 const $ = s => document.querySelector(s), app = $('#app');
 const parts = location.pathname.split('/').filter(Boolean); // r, id, view
 const qs = new URLSearchParams(location.search);
 const key = qs.get('key');
+initLang(qs);
+const langSel = () => `<select class="lang" aria-label="${t('language')}">${Object.entries(LANGS).map(([k, v]) => `<option value="${k}" ${k === lang ? 'selected' : ''}>${v}</option>`).join('')}</select>`;
+const bindLang = () => { const s = app.querySelector('.lang'); if (s) s.onchange = () => setLang(s.value); };
 // Output view options: ?theme=dark|light|green  &title=0 (hide title)  &size=10..100 (vw)
 const opt = { theme: ['light', 'green'].includes(qs.get('theme')) ? qs.get('theme') : 'dark', title: qs.get('title') !== '0',
   size: Math.min(100, Math.max(10, +qs.get('size') || 22)) };
@@ -10,27 +14,28 @@ let room = null, offset = 0, pending = false;
 const now = () => Date.now() + offset;
 const act = action => fetch(`/api/rooms/${parts[1]}/action`, { method: 'POST', body: JSON.stringify({ key, action }) });
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const TYPES = { countdown: 'Countdown', countup: 'Count up', clock: 'Clock (time of day)' };
+const types = () => ({ countdown: t('tCountdown'), countup: t('tCountup'), clock: t('tClock') });
 
 const durText = s => { const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60, p = n => String(n).padStart(2, '0'); return h ? `${h}:${p(m)}:${p(x)}` : `${m}:${p(x)}`; };
 
 if (!parts.length) {
-  document.title = 'Timedstage: keep every speaker on time';
-  app.innerHTML = `<header class="top"><b>Timedstage</b></header>
+  document.title = t('homeTitle');
+  app.innerHTML = `<header class="top"><b>Timedstage</b>${langSel()}</header>
   <main class="home">
-    <h1>Keep every speaker on time.</h1>
-    <p class="lead">One countdown, shown on every screen: the stage monitor, the crew, the control desk. Works in any browser. No signup.</p>
-    <button id="go" class="cta">Start a free timer</button>
-    <p class="hint">Takes 5 seconds. You get a private control link and a screen link for the stage.</p>
-    <div class="demo"><div class="demo-t">07:42</div><div class="demo-s">Keynote · Ana</div><div class="demo-m">Please wrap up</div></div>
+    <h1>${t('h1')}</h1>
+    <p class="lead">${t('lead')}</p>
+    <button id="go" class="cta">${t('cta')}</button>
+    <p class="hint">${t('ctaHint')}</p>
+    <div class="demo"><div class="demo-t">07:42</div><div class="demo-s">Keynote · Ana</div><div class="demo-m">${t('demoMsg')}</div></div>
     <ol class="steps">
-      <li><b>1. Create a room</b><span>One click. Add your talks and how long each one gets.</span></li>
-      <li><b>2. Open the stage screen</b><span>Put it fullscreen on the monitor the speaker can see.</span></li>
-      <li><b>3. Press Start</b><span>Change the time, send a message ("2 minutes left"), or jump to the next talk, from your phone or laptop.</span></li>
+      <li><b>${t('s1')}</b><span>${t('s1d')}</span></li>
+      <li><b>${t('s2')}</b><span>${t('s2d')}</span></li>
+      <li><b>${t('s3')}</b><span>${t('s3d')}</span></li>
     </ol>
   </main>`;
+  bindLang();
   $('#go').onclick = async () => {
-    $('#go').disabled = true; $('#go').textContent = 'Creating...';
+    $('#go').disabled = true; $('#go').textContent = t('creating');
     const r = await (await fetch('/api/rooms', { method: 'POST', body: '{}' })).json();
     location.href = `/r/${r.id}/control?key=${r.key}&welcome=1`;
   };
@@ -60,71 +65,71 @@ function render() {
   if (view === 'output') {
     app.innerHTML = `<div class="out ${opt.theme}"><div id="big" class="big" style="font-size:${opt.size}vw"></div>${opt.title ? '<div id="ttl" class="ttl"></div>' : ''}${msgHtml()}</div>`;
   } else if (view === 'agenda') {
-    app.innerHTML = `<header class="top"><b>Timedstage</b><span>Agenda</span></header><main><h1>${esc(room.name)}</h1>
-      <p class="hint">What is on now and what comes next. Updates live.</p>
-      <ol class="agenda">${room.timers.map(t => `<li class="${t.id === room.run.timerId ? 'cur' : ''}"><div><b>${esc(t.title)}</b>${t.speaker ? ` <span class="sp">${esc(t.speaker)}</span>` : ''}${t.id === room.run.timerId ? ' <em class="now">NOW</em>' : ''}</div><span class="dur">${durText(t.duration)}</span></li>`).join('')}</ol>${msgHtml()}</main>`;
+    app.innerHTML = `<header class="top"><b>Timedstage</b><span>${t('agenda')}</span>${langSel()}</header><main><h1>${esc(room.name)}</h1>
+      <p class="hint">${t('agendaHint')}</p>
+      <ol class="agenda">${room.timers.map(x => `<li class="${x.id === room.run.timerId ? 'cur' : ''}"><div><b>${esc(x.title)}</b>${x.speaker ? ` <span class="sp">${esc(x.speaker)}</span>` : ''}${x.id === room.run.timerId ? ` <em class="now">${t('now')}</em>` : ''}</div><span class="dur">${durText(x.duration)}</span></li>`).join('')}</ol>${msgHtml()}</main>`; bindLang();
   } else {
-    if (!key) { app.innerHTML = '<main><h1>This is not a control link</h1><p>The control link has a secret key at the end (<code>?key=...</code>). Open the one you saved when you created the room, or create a new room from the home page.</p><p><a href="/">Go to home</a></p></main>'; return; }
+    if (!key) { app.innerHTML = `<main><h1>${t('notCtl')}</h1><p>${t('notCtlD')}</p><p><a href="/">${t('goHome')}</a></p></main>`; return; }
     const base = `${location.origin}/r/${room.id}`;
     const open = new Set([...app.querySelectorAll('details[open]')].map(d => d.dataset.k));
     if (qs.get('welcome') && !render.seen) { open.add('guide'); render.seen = true; }
-    const link = (label, desc, url, secret) => `<div class="share"><div><b>${label}</b><div class="hint">${desc}</div><input readonly value="${esc(url)}" onfocus="this.select()"></div><div class="sbtns"><button data-copy="${esc(url)}">Copy</button>${secret ? '' : `<a class="btn" href="${esc(url)}" target="_blank" rel="noopener">Open</a>`}</div></div>`;
+    const link = (label, desc, url, secret) => `<div class="share"><div><b>${label}</b><div class="hint">${desc}</div><input readonly value="${esc(url)}" onfocus="this.select()"></div><div class="sbtns"><button data-copy="${esc(url)}">${t('copy')}</button>${secret ? '' : `<a class="btn" href="${esc(url)}" target="_blank" rel="noopener">${t('open')}</a>`}</div></div>`;
     const running = room.run.running, msgOn = room.message.visible;
-    app.innerHTML = `<header class="top"><b>Timedstage</b><span>Control panel</span></header><main>
-      <input id="name" value="${esc(room.name)}" class="name" placeholder="Event name" aria-label="Event name">
+    app.innerHTML = `<header class="top"><b>Timedstage</b><span>${t('control')}</span>${langSel()}</header><main>
+      <input id="name" value="${esc(room.name)}" class="name" placeholder="${t('eventName')}" aria-label="${t('eventName')}">
 
-      <details class="card" data-k="share"><summary><b>Share screens</b> <span class="hint">Stage screen for the speaker, agenda for the crew</span></summary>
-        ${link('Stage screen', 'Open it fullscreen on the speaker monitor. Viewers cannot change anything.', base + '/output')}
-        ${link('Agenda', 'List of talks with the current one highlighted.', base + '/agenda')}
-        ${link('Your control link (private)', 'This page. Anyone with it can control the timer. Save it: it is the only way back in.', `${base}/control?key=${key}`, true)}
-        <p class="hint">Stage screen options: <code>?theme=light</code> or <code>?theme=green</code>, <code>&amp;title=0</code>, <code>&amp;size=30</code>.</p>
+      <details class="card" data-k="share"><summary><b>${t('shareT')}</b> <span class="hint">${t('shareS')}</span></summary>
+        ${link(t('stageScreen'), t('stageD'), base + '/output')}
+        ${link(t('agenda'), t('agendaD'), base + '/agenda')}
+        ${link(t('ctlLink'), t('ctlD'), `${base}/control?key=${key}`, true)}
+        <p class="hint">${t('opts')}: <code>?theme=light</code> or <code>?theme=green</code>, <code>&amp;title=0</code>, <code>&amp;size=30</code>.</p>
       </details>
-      <details class="card" data-k="guide"><summary><b>How this works</b> <span class="hint">30 seconds</span></summary>
-        <ol><li>Open the <b>stage screen</b> on the speaker's monitor (see Share screens, press F11 for fullscreen).</li>
-        <li>Press <b>Start</b>. The stage screen counts down by itself.</li>
-        <li>Type a <b>message</b> for the speaker, press Show.</li>
-        <li><b>Next talk</b> moves to the following one.</li></ol></details>
+      <details class="card" data-k="guide"><summary><b>${t('howT')}</b> <span class="hint">${t('howS')}</span></summary>
+        <ol><li>${t('how1')}</li>
+        <li>${t('how2')}</li>
+        <li>${t('how3')}</li>
+        <li>${t('how4')}</li></ol></details>
 
       <section class="nowbox"><div id="status" class="status"></div>
         <div id="big" class="big sm"></div>
         <div class="row ctl">
-          ${running ? '<button data-a="pause" class="primary">⏸ Pause</button>' : '<button data-a="start" class="primary">▶ Start</button>'}
-          <button data-a="next">Next talk ⏭</button>
-          <details class="menu" data-k="more"><summary class="btn">More</summary><div class="pop">
-            <button data-a="prev">⏮ Previous talk</button><button data-a="reset">↺ Restart this talk</button>
-            <button data-a="adj" data-s="60">+1 min</button><button data-a="adj" data-s="-60">−1 min</button></div></details>
+          ${running ? `<button data-a="pause" class="primary">${t('pause')}</button>` : `<button data-a="start" class="primary">${t('start')}</button>`}
+          <button data-a="next">${t('next')}</button>
+          <details class="menu" data-k="more"><summary class="btn">${t('more')}</summary><div class="pop">
+            <button data-a="prev">${t('prev')}</button><button data-a="reset">${t('reset')}</button>
+            <button data-a="adj" data-s="60">${t('plus1')}</button><button data-a="adj" data-s="-60">${t('minus1')}</button></div></details>
         </div>
       </section>
 
-      <section><h2>Schedule</h2>
-        <div class="tl">${room.timers.map((t, i) => `<div class="trow ${t.id === room.run.timerId ? 'cur' : ''}" data-id="${t.id}">
-          <button data-a="startid" class="tplay" title="Run this talk now" aria-label="Run talk ${i + 1}">▶</button>
-          <input data-f="title" value="${esc(t.title)}" placeholder="Talk title" aria-label="Title">
-          <input data-f="speaker" value="${esc(t.speaker)}" placeholder="Speaker" aria-label="Speaker">
-          <input data-f="duration" class="dur-in" value="${durText(t.duration)}" inputmode="numeric" placeholder="10:00" title="Minutes:seconds" aria-label="Time, minutes:seconds">
-          <details class="menu" data-k="m-${t.id}"><summary class="btn" aria-label="Talk options">⋯</summary><div class="pop">
-            <label>Type<select data-f="mode">${Object.entries(TYPES).map(([k, v]) => `<option value="${k}" ${k === t.mode ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
-            <label class="chk"><input data-f="linked" type="checkbox" ${t.linked ? 'checked' : ''}> Start next automatically</label>
-            <button data-a="sched">Schedule start time</button>
-            <div class="row"><button data-a="up">↑ Move up</button><button data-a="down">↓ Move down</button></div>
-            <button data-a="del" class="danger">Delete talk</button></div></details>
+      <section><h2>${t('schedule')}</h2>
+        <div class="tl">${room.timers.map((x, i) => `<div class="trow ${x.id === room.run.timerId ? 'cur' : ''}" data-id="${x.id}">
+          <button data-a="startid" class="tplay" title="${t('runTalk')}" aria-label="${t('runTalk')} ${i + 1}">▶</button>
+          <input data-f="title" value="${esc(x.title)}" placeholder="${t('talkTitle')}" aria-label="${t('talkTitle')}">
+          <input data-f="speaker" value="${esc(x.speaker)}" placeholder="${t('speaker')}" aria-label="${t('speaker')}">
+          <input data-f="duration" class="dur-in" value="${durText(x.duration)}" inputmode="numeric" placeholder="10:00" title="${t('timeTip')}" aria-label="${t('timeLbl')}">
+          <details class="menu" data-k="m-${x.id}"><summary class="btn" aria-label="${t('talkOpts')}">⋯</summary><div class="pop">
+            <label>${t('type')}<select data-f="mode">${Object.entries(types()).map(([k, v]) => `<option value="${k}" ${k === x.mode ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
+            <label class="chk"><input data-f="linked" type="checkbox" ${x.linked ? 'checked' : ''}> ${t('auto')}</label>
+            <button data-a="sched">${t('schedStart')}</button>
+            <div class="row"><button data-a="up">${t('up')}</button><button data-a="down">${t('down')}</button></div>
+            <button data-a="del" class="danger">${t('del')}</button></div></details>
         </div>`).join('')}</div>
-        <button data-a="add">+ Add a talk</button>
-        <p class="hint">Time is minutes:seconds (10:00 or 5:30; a plain number means minutes).${room.schedule ? ` Scheduled start: ${new Date(room.schedule.at).toLocaleString()} (<a href="#" data-a="unsched">cancel</a>)` : ''}</p>
+        <button data-a="add">${t('addTalk')}</button>
+        <p class="hint">${t('timeHelp')}${room.schedule ? ` ${t('schedAt')}: ${new Date(room.schedule.at).toLocaleString()} (<a href="#" data-a="unsched">${t('cancel')}</a>)` : ''}</p>
       </section>
 
-      <section><h2>Message to the speaker</h2>
-        <div class="row"><input id="mt" placeholder='e.g. "2 minutes left"' value="${esc(room.message.text)}" class="grow">
-          <button data-a="show" class="primary">${msgOn ? 'Update' : 'Show on stage'}</button>${msgOn ? '<button data-a="hide">Hide</button>' : ''}</div>
-        <details class="menu inline" data-k="mopt"><summary class="link">Color, flash and quick messages</summary><div class="row">
-          <select id="mc"><option value="white">White</option><option value="green">Green: all good</option><option value="yellow">Yellow: warning</option><option value="red">Red: stop</option></select>
-          <label class="chk"><input type="checkbox" id="mf" ${room.message.flash ? 'checked' : ''}> Flash</label></div>
-          <div class="row quick">${['5 min left', '2 min left', '1 min left', 'Wrap up'].map(m => `<button data-q="${m}">${m}</button>`).join('')}</div></details>
+      <section><h2>${t('msgT')}</h2>
+        <div class="row"><input id="mt" placeholder='${t("msgPh")}' value="${esc(room.message.text)}" class="grow">
+          <button data-a="show" class="primary">${msgOn ? t('update') : t('showStage')}</button>${msgOn ? `<button data-a="hide">${t('hide')}</button>` : ''}</div>
+        <details class="menu inline" data-k="mopt"><summary class="link">${t('msgOpt')}</summary><div class="row">
+          <select id="mc"><option value="white">${t('cWhite')}</option><option value="green">${t('cGreen')}</option><option value="yellow">${t('cYellow')}</option><option value="red">${t('cRed')}</option></select>
+          <label class="chk"><input type="checkbox" id="mf" ${room.message.flash ? 'checked' : ''}> ${t('flash')}</label></div>
+          <div class="row quick">${['q5', 'q2', 'q1', 'qWrap'].map(k => `<button data-q="${esc(t(k))}" data-k="${k}">${t(k)}</button>`).join('')}</div></details>
       </section>
-      <p class="foot">Keyboard: Space start/pause, N next, P previous, R restart, ↑/↓ ±1 min. Timedstage demo: rooms are kept only while the server is awake.</p></main>`;
+      <p class="foot">${t('keys')} ${t('demoNote')}</p></main>`;
     app.querySelectorAll('details[data-k]').forEach(d => { if (open.has(d.dataset.k)) d.open = true; });
     $('#mc').value = room.message.color;
-    bindControls();
+    bindControls(); bindLang();
   }
   tick();
 }
@@ -136,9 +141,9 @@ function tick() {
   if (parts[2] === 'output' && key2 !== lastPhase) { if (lastPhase !== null && d.running) { if (d.phase === 'red') beep(660, 200); if (d.phase === 'overtime') beep(440, 600); } lastPhase = key2; }
   big.textContent = timerText(d); big.className = 'big ' + (parts[2] === 'output' ? '' : 'sm ') + (d.phase || '');
   if (parts[2] === 'output') { document.body.className = opt.theme; big.style.fontSize = (d.phase === 'clock' || big.textContent.length > 5 ? opt.size * 0.62 : opt.size) + 'vw'; }
-  const t = $('#ttl'); if (t) t.textContent = d.timer ? `${d.timer.title}${d.timer.speaker ? ' · ' + d.timer.speaker : ''}` : '';
-  const s = $('#status'); if (s) s.innerHTML = !d.timer ? 'Nothing running yet. Press <b>Start</b> to run the first talk.' :
-    `${d.running ? '<span class="dot on"></span> Running' : '<span class="dot"></span> Paused'}: <b>${esc(d.timer.title)}</b>${d.timer.speaker ? ' · ' + esc(d.timer.speaker) : ''}` + (d.phase === 'overtime' ? ' <em class="now">OVER TIME</em>' : '');
+  const ttl = $('#ttl'); if (ttl) ttl.textContent = d.timer ? `${d.timer.title}${d.timer.speaker ? ' · ' + d.timer.speaker : ''}` : '';
+  const s = $('#status'); if (s) s.innerHTML = !d.timer ? t('idle') :
+    `${d.running ? `<span class="dot on"></span> ${t('running')}` : `<span class="dot"></span> ${t('paused')}`}: <b>${esc(d.timer.title)}</b>${d.timer.speaker ? ' · ' + esc(d.timer.speaker) : ''}` + (d.phase === 'overtime' ? ` <em class="now">${t('over')}</em>` : '');
 }
 document.addEventListener('keydown', e => {
   if (parts[2] !== 'control' || !room || editing() || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -153,9 +158,9 @@ function bindControls() {
   $('#name').onchange = e => act({ type: 'rename', name: e.target.value });
   app.querySelectorAll('[data-copy]').forEach(b => b.onclick = async () => {
     try { await navigator.clipboard.writeText(b.dataset.copy); } catch { const i = b.closest('.share').querySelector('input'); i.select(); document.execCommand('copy'); }
-    b.textContent = 'Copied ✓'; setTimeout(() => (b.textContent = 'Copy'), 1500);
+    b.textContent = t('copied'); setTimeout(() => (b.textContent = t('copy')), 1500);
   });
-  app.querySelectorAll('[data-q]').forEach(b => b.onclick = () => act({ type: 'message', text: b.dataset.q, color: b.dataset.q === 'Wrap up' ? 'red' : 'yellow', flash: false, visible: true }));
+  app.querySelectorAll('[data-q]').forEach(b => b.onclick = () => act({ type: 'message', text: b.dataset.q, color: b.dataset.k === 'qWrap' ? 'red' : 'yellow', flash: false, visible: true }));
   app.querySelectorAll('[data-a]').forEach(b => b.onclick = ev => {
     ev.preventDefault();
     const a = b.dataset.a, id = b.closest('[data-id]')?.dataset.id;
@@ -165,17 +170,17 @@ function bindControls() {
     else if (a === 'startid') act({ type: 'start', id });
     else if (a === 'up') act({ type: 'move', id, dir: -1 });
     else if (a === 'down') act({ type: 'move', id, dir: 1 });
-    else if (a === 'del') { if (confirm('Delete this talk?')) act({ type: 'deleteTimer', id }); }
-    else if (a === 'add') act({ type: 'addTimer', timer: { title: 'New talk', duration: 600 } });
+    else if (a === 'del') { if (confirm(t('delAsk'))) act({ type: 'deleteTimer', id }); }
+    else if (a === 'add') act({ type: 'addTimer', timer: { title: t('newTalk'), duration: 600 } });
     else if (a === 'unsched') act({ type: 'schedule', at: null });
-    else if (a === 'sched') { const v = prompt('Start this talk at what time today? Use 24h, like 14:30. Leave empty to cancel a scheduled start.'); if (v === null) return; const mm = v.match(/^(\d{1,2}):(\d{2})$/);
-      if (!v) act({ type: 'schedule', at: null }); else if (mm) { const d = new Date(now()); d.setHours(+mm[1], +mm[2], 0, 0); if (d.getTime() <= now()) d.setDate(d.getDate() + 1); act({ type: 'schedule', id, at: d.getTime() }); } else alert('Please use the format 14:30'); }
+    else if (a === 'sched') { const v = prompt(t('schedAsk')); if (v === null) return; const mm = v.match(/^(\d{1,2}):(\d{2})$/);
+      if (!v) act({ type: 'schedule', at: null }); else if (mm) { const d = new Date(now()); d.setHours(+mm[1], +mm[2], 0, 0); if (d.getTime() <= now()) d.setDate(d.getDate() + 1); act({ type: 'schedule', id, at: d.getTime() }); } else alert(t('schedBad')); }
     else if (a === 'show') act({ type: 'message', text: $('#mt').value, color: $('#mc').value, flash: $('#mf').checked, visible: true });
     else if (a === 'hide') act({ type: 'hideMessage' });
   });
   app.querySelectorAll('[data-f]').forEach(i => i.onchange = () => {
     const id = i.closest('[data-id]').dataset.id, f = i.dataset.f;
-    if (f === 'duration') { const s = parseDuration(i.value); if (s == null) { alert('Use minutes:seconds, like 10:00 or 5:30'); render(); return; } return act({ type: 'updateTimer', id, duration: s }); }
+    if (f === 'duration') { const s = parseDuration(i.value); if (s == null) { alert(t('durBad')); render(); return; } return act({ type: 'updateTimer', id, duration: s }); }
     act({ type: 'updateTimer', id, [f]: i.type === 'checkbox' ? i.checked : i.value });
   });
 }

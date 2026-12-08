@@ -36,3 +36,7 @@ Accounts, REST API with tokens, Companion/OBS/Stream Deck integrations, desktop 
 ## Docker
     docker build -t timedstage . && docker run -p 3000:3000 -v st-data:/data timedstage
 Health check at `/healthz`. Mount `/data` to keep rooms across restarts. (Dockerfile not built here: no Docker in the dev sandbox.)
+
+## Languages
+
+The UI is English by default with a Spanish translation. Pick it in the header selector or with `?lang=es`. To add a language, add a block in `public/i18n.js` with the same keys as `en` (a test checks this) and its name in `LANGS`.
