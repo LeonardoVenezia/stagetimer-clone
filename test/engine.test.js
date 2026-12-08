@@ -73,3 +73,15 @@ test('parseDuration: mm:ss, h:mm:ss, plain minutes, invalid', () => {
   assert.equal(parseDuration(' 0:45 '), 45);
   for (const bad of ['', 'abc', '5:7', '1:2:3:4', '-3']) assert.equal(parseDuration(bad), null, bad);
 });
+
+import { plan } from '../engine.js';
+test('plan: clock times from the event start', () => {
+  const r = newRoom(); r.timers.push(newTimer({ duration: 600 }), newTimer({ duration: 1800 }));
+  assert.equal(plan(r).rows[0].start, null);
+  apply(r, { type: 'setStart', time: '9:00' });
+  const p = plan(r); assert.equal(r.startAt, '09:00');
+  assert.deepEqual([p.rows[0].start, p.rows[0].end, p.rows[1].end, p.end, p.total], ['09:00', '09:10', '09:40', '09:40', 2400]);
+  apply(r, { type: 'setStart', time: '23:50' }); assert.equal(plan(r).end, '00:30');
+  assert.throws(() => apply(r, { type: 'setStart', time: '25:00' }));
+  apply(r, { type: 'setStart', time: '' }); assert.equal(r.startAt, null);
+});

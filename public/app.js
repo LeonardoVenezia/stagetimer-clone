@@ -1,4 +1,4 @@
-import { display, fmt, parseDuration } from '/engine.js';
+import { display, fmt, parseDuration, plan } from '/engine.js';
 import { LANGS, lang, initLang, setLang, t } from '/i18n.js';
 const $ = s => document.querySelector(s), app = $('#app');
 const parts = location.pathname.split('/').filter(Boolean); // r, id, view
@@ -65,15 +65,17 @@ function render() {
   if (view === 'output') {
     app.innerHTML = `<div class="out ${opt.theme}"><div id="big" class="big" style="font-size:${opt.size}vw"></div>${opt.title ? '<div id="ttl" class="ttl"></div>' : ''}${msgHtml()}</div>`;
   } else if (view === 'agenda') {
+    const pl = plan(room);
     app.innerHTML = `<header class="top"><b>Timedstage</b><span>${t('agenda')}</span>${langSel()}</header><main><h1>${esc(room.name)}</h1>
       <p class="hint">${t('agendaHint')}</p>
-      <ol class="agenda">${room.timers.map(x => `<li class="${x.id === room.run.timerId ? 'cur' : ''}"><div><b>${esc(x.title)}</b>${x.speaker ? ` <span class="sp">${esc(x.speaker)}</span>` : ''}${x.id === room.run.timerId ? ` <em class="now">${t('now')}</em>` : ''}</div><span class="dur">${durText(x.duration)}</span></li>`).join('')}</ol>${msgHtml()}</main>`; bindLang();
+      ${pl.end ? `<p class="hint">${t('endsAt')}: <b>${pl.end}</b></p>` : ''}<ol class="agenda">${room.timers.map(x => `<li class="${x.id === room.run.timerId ? 'cur' : ''}"><div><b>${esc(x.title)}</b>${x.speaker ? ` <span class="sp">${esc(x.speaker)}</span>` : ''}${x.id === room.run.timerId ? ` <em class="now">${t('now')}</em>` : ''}</div><span class="dur">${pl.rows.find(r => r.id === x.id).start ? pl.rows.find(r => r.id === x.id).start + '–' + pl.rows.find(r => r.id === x.id).end + ' · ' : ''}${durText(x.duration)}</span></li>`).join('')}</ol>${msgHtml()}</main>`; bindLang();
   } else {
     if (!key) { app.innerHTML = `<main><h1>${t('notCtl')}</h1><p>${t('notCtlD')}</p><p><a href="/">${t('goHome')}</a></p></main>`; return; }
     const base = `${location.origin}/r/${room.id}`;
     const open = new Set([...app.querySelectorAll('details[open]')].map(d => d.dataset.k));
     if (qs.get('welcome') && !render.seen) { open.add('guide'); render.seen = true; }
     const link = (label, desc, url, secret) => `<div class="share"><div><b>${label}</b><div class="hint">${desc}</div><input readonly value="${esc(url)}" onfocus="this.select()"></div><div class="sbtns"><button data-copy="${esc(url)}">${t('copy')}</button>${secret ? '' : `<a class="btn" href="${esc(url)}" target="_blank" rel="noopener">${t('open')}</a>`}</div></div>`;
+    const pl = plan(room);
     const running = room.run.running, msgOn = room.message.visible;
     app.innerHTML = `<header class="top"><b>Timedstage</b><span>${t('control')}</span>${langSel()}</header><main>
       <input id="name" value="${esc(room.name)}" class="name" placeholder="${t('eventName')}" aria-label="${t('eventName')}">
@@ -102,10 +104,12 @@ function render() {
       </section>
 
       <section><h2>${t('schedule')}</h2>
+        <div class="row startrow"><label class="chk">${t('startsAt')} <input type="time" id="startAt" value="${room.startAt || ''}"></label><span class="hint">${pl.end ? `${t('total')}: ${durText(pl.total)} · ${t('endsAt')} ${pl.end}` : t('startsHelp')}</span></div>
         <div class="tl">${room.timers.map((x, i) => `<div class="trow ${x.id === room.run.timerId ? 'cur' : ''}" data-id="${x.id}">
           <button data-a="startid" class="tplay" title="${t('runTalk')}" aria-label="${t('runTalk')} ${i + 1}">▶</button>
           <input data-f="title" value="${esc(x.title)}" placeholder="${t('talkTitle')}" aria-label="${t('talkTitle')}">
           <input data-f="speaker" value="${esc(x.speaker)}" placeholder="${t('speaker')}" aria-label="${t('speaker')}">
+          <span class="plan">${pl.rows[i].start ? `${pl.rows[i].start}–${pl.rows[i].end}` : ''}</span>
           <input data-f="duration" class="dur-in" value="${durText(x.duration)}" inputmode="numeric" placeholder="10:00" title="${t('timeTip')}" aria-label="${t('timeLbl')}">
           <details class="menu" data-k="m-${x.id}"><summary class="btn" aria-label="${t('talkOpts')}">⋯</summary><div class="pop">
             <label>${t('type')}<select data-f="mode">${Object.entries(types()).map(([k, v]) => `<option value="${k}" ${k === x.mode ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
@@ -155,6 +159,7 @@ document.addEventListener('keydown', e => {
   e.preventDefault();
 });
 function bindControls() {
+  $('#startAt').onchange = e => act({ type: 'setStart', time: e.target.value });
   $('#name').onchange = e => act({ type: 'rename', name: e.target.value });
   app.querySelectorAll('[data-copy]').forEach(b => b.onclick = async () => {
     try { await navigator.clipboard.writeText(b.dataset.copy); } catch { const i = b.closest('.share').querySelector('input'); i.select(); document.execCommand('copy'); }

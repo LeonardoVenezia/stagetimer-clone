@@ -31,6 +31,7 @@ const D = {
     tCountdown: 'Countdown', tCountup: 'Count up', tClock: 'Clock (time of day)',
     idle: 'Nothing running yet. Press <b>Start</b> to run the first talk.', running: 'Running', paused: 'Paused', over: 'OVER TIME',
     delAsk: 'Delete this talk?', schedAsk: 'Start this talk at what time today? Use 24h, like 14:30. Leave empty to cancel a scheduled start.', schedBad: 'Please use the format 14:30', durBad: 'Use minutes:seconds, like 10:00 or 5:30',
+    startsAt: 'Event starts at', startsHelp: 'Set a start time to see when each talk begins and ends.', total: 'Total', endsAt: 'Ends at',
     newTalk: 'New talk', language: 'Language'
   },
   es: {
@@ -62,6 +63,7 @@ const D = {
     tCountdown: 'Cuenta regresiva', tCountup: 'Cuenta progresiva', tClock: 'Reloj (hora del día)',
     idle: 'Todavía no corre nada. Apretá <b>Start</b> para iniciar la primera charla.', running: 'En curso', paused: 'En pausa', over: 'TIEMPO EXCEDIDO',
     delAsk: '¿Borrar esta charla?', schedAsk: '¿A qué hora de hoy empieza esta charla? Usá 24 h, por ejemplo 14:30. Dejá vacío para cancelar.', schedBad: 'Usá el formato 14:30', durBad: 'Usá minutos:segundos, por ejemplo 10:00 o 5:30',
+    startsAt: 'El evento empieza a las', startsHelp: 'Poné una hora de inicio para ver cuándo empieza y termina cada charla.', total: 'Total', endsAt: 'Termina a las',
     newTalk: 'Nueva charla', language: 'Idioma'
   }
 };

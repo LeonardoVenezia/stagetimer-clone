@@ -95,6 +95,11 @@ export function apply(room, a, now = Date.now()) {
       const at = Math.round(+a.at); if (!Number.isFinite(at)) throw new Error('bad time');
       room.schedule = { id: a.id, at }; break;
     }
+    case 'setStart': { // planned event start, 'HH:MM' (24h) or empty to clear
+      if (!a.time) { room.startAt = null; break; }
+      if (!/^([01]?\d|2[0-3]):[0-5]\d$/.test(a.time)) throw new Error('bad time');
+      room.startAt = a.time.padStart(5, '0'); break;
+    }
     case 'hideMessage': room.message.visible = false; break;
     default: throw new Error('unknown action');
   }
@@ -102,7 +107,15 @@ export function apply(room, a, now = Date.now()) {
 }
 
 // Public (no key) view of a room.
-export const publicRoom = r => ({ schedule: r.schedule || null, id: r.id, name: r.name, timers: r.timers, run: r.run, message: r.message, version: r.version });
+// Planned clock times for each talk, from the event start time. Returns { total, end, rows:[{id,start,end}] } with 'HH:MM' strings, or null start/end when no start time is set.
+export function plan(room) {
+  const [h, m] = (room.startAt || '').split(':').map(Number), has = room.startAt != null;
+  const f = s => { const x = ((s % 86400) + 86400) % 86400; return `${String(Math.floor(x / 3600)).padStart(2, '0')}:${String(Math.floor((x % 3600) / 60)).padStart(2, '0')}`; };
+  let c = has ? h * 3600 + m * 60 : 0, total = 0;
+  const rows = room.timers.map(t => { const r = { id: t.id, start: has ? f(c) : null, end: has ? f(c + t.duration) : null }; c += t.duration; total += t.duration; return r; });
+  return { total, end: has ? f(c) : null, rows };
+}
+export const publicRoom = r => ({ startAt: r.startAt || null, schedule: r.schedule || null, id: r.id, name: r.name, timers: r.timers, run: r.run, message: r.message, version: r.version });
 
 // Linked timers: when a running countdown reaches zero and it is `linked`,
 // start the next timer at the exact moment the previous one ended (no drift).
