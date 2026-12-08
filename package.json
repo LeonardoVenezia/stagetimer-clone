@@ -1,5 +1,5 @@
 {
-  "name": "stagetimer-clone",
+  "name": "timedstage",
   "version": "0.1.0",
   "description": "Unofficial open source clone of a remote-controlled event countdown timer (rundown, confidence monitor, messages).",
   "type": "module",

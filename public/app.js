@@ -12,7 +12,7 @@ const act = action => fetch(`/api/rooms/${parts[1]}/action`, { method: 'POST', b
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 if (!parts.length) {
-  app.innerHTML = `<main class="home"><h1>Stagetimer clone</h1><p>One countdown on every screen. No signup.</p><button id="go">Create a room</button></main>`;
+  app.innerHTML = `<main class="home"><h1>Timedstage</h1><p>One countdown on every screen. No signup.</p><button id="go">Create a room</button></main>`;
   $('#go').onclick = async () => {
     const r = await (await fetch('/api/rooms', { method: 'POST', body: '{}' })).json();
     location.href = `/r/${r.id}/control?key=${r.key}`;

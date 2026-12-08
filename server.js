@@ -78,4 +78,4 @@ http.createServer(async (req, res) => {
     if (fs.existsSync(f) && fs.statSync(f).isFile()) { res.writeHead(200, { 'content-type': MIME[path.extname(f)] || 'application/octet-stream' }); return res.end(fs.readFileSync(f)); }
     json(res, 404, { error: 'not found' });
   } catch (e) { json(res, 500, { error: e.message }); }
-}).listen(PORT, () => console.log(`stagetimer-clone on http://localhost:${PORT}`));
+}).listen(PORT, () => console.log(`timedstage on http://localhost:${PORT}`));
