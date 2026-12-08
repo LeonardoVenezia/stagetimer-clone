@@ -9,6 +9,7 @@ Timedstage: an independent, from-scratch remote-controlled event countdown timer
 Create a room on the home page. You get a private control link (with key) and public output/agenda links.
 
 ## What works (MVP)
+- Landing page and a guided control panel (share links with Copy buttons, plain-language labels, mm:ss time entry, quick messages)
 - Rooms with a private control key; public `/output` (fullscreen timer + message) and `/agenda` views
 - Rundown of timers: countdown, count-up, time of day; reorder, edit, delete
 - Start / pause / reset / next / prev, +/-1 min adjust

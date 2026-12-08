@@ -126,3 +126,11 @@ export function autoAdvance(room, now = Date.now()) {
   }
   return changed;
 }
+
+// "5:00" -> 300, "1:30:00" -> 5400, "90" -> 90 minutes (plain number = minutes)
+export function parseDuration(v) {
+  v = String(v).trim(); if (!v) return null;
+  if (/^\d+$/.test(v)) return +v * 60;
+  const m = v.match(/^(?:(\d+):)?(\d{1,2}):(\d{2})$/); if (!m) return null;
+  return (+m[1] || 0) * 3600 + +m[2] * 60 + +m[3];
+}

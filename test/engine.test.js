@@ -63,3 +63,13 @@ test('scheduled start fires at its time, once', () => {
   assert.equal(r.schedule, null);
   assert.throws(() => apply(r, { type: 'schedule', id: 'zz', at: 1 }));
 });
+
+import { parseDuration } from '../engine.js';
+test('parseDuration: mm:ss, h:mm:ss, plain minutes, invalid', () => {
+  assert.equal(parseDuration('5:00'), 300);
+  assert.equal(parseDuration('10:30'), 630);
+  assert.equal(parseDuration('1:30:00'), 5400);
+  assert.equal(parseDuration('15'), 900);
+  assert.equal(parseDuration(' 0:45 '), 45);
+  for (const bad of ['', 'abc', '5:7', '1:2:3:4', '-3']) assert.equal(parseDuration(bad), null, bad);
+});
