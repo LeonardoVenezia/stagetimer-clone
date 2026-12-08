@@ -66,58 +66,63 @@ function render() {
   } else {
     if (!key) { app.innerHTML = '<main><h1>This is not a control link</h1><p>The control link has a secret key at the end (<code>?key=...</code>). Open the one you saved when you created the room, or create a new room from the home page.</p><p><a href="/">Go to home</a></p></main>'; return; }
     const base = `${location.origin}/r/${room.id}`;
+    const open = new Set([...app.querySelectorAll('details[open]')].map(d => d.dataset.k));
+    if (qs.get('welcome') && !render.seen) { open.add('guide'); render.seen = true; }
     const link = (label, desc, url, secret) => `<div class="share"><div><b>${label}</b><div class="hint">${desc}</div><input readonly value="${esc(url)}" onfocus="this.select()"></div><div class="sbtns"><button data-copy="${esc(url)}">Copy</button>${secret ? '' : `<a class="btn" href="${esc(url)}" target="_blank" rel="noopener">Open</a>`}</div></div>`;
+    const running = room.run.running, msgOn = room.message.visible;
     app.innerHTML = `<header class="top"><b>Timedstage</b><span>Control panel</span></header><main>
-      <label class="lbl" for="name">Event name</label>
-      <input id="name" value="${esc(room.name)}" class="name" placeholder="e.g. Annual Conference 2026">
-      <details class="guide" ${qs.get('welcome') ? 'open' : ''}><summary>How this works (30 seconds)</summary>
-        <ol><li><b>Open the stage screen</b> on the monitor the speaker looks at (copy its link below, open it, press F11 for fullscreen).</li>
-        <li><b>Press Start</b> in "Now running". The stage screen counts down by itself.</li>
-        <li><b>Talk to the speaker</b> with a short message ("2 minutes left"). It shows on the stage screen.</li>
-        <li><b>Next talk?</b> Press Next, or tick "Start next automatically" on a talk.</li></ol></details>
+      <input id="name" value="${esc(room.name)}" class="name" placeholder="Event name" aria-label="Event name">
 
-      <section><h2><span class="n">1</span> Share the screens</h2>
-        ${link('Stage screen', 'For the speaker. Open it fullscreen on the monitor. Anyone with this link can watch, nobody can change anything.', base + '/output')}
-        ${link('Agenda', 'For the crew or the audience: the list of talks, with the one on now highlighted.', base + '/agenda')}
-        ${link('Your control link (private)', 'This page. Whoever has this link can control the timer. Save it: it is the only way back in.', `${base}/control?key=${key}`, true)}
-        <p class="hint">Stage screen options: add <code>?theme=light</code> or <code>?theme=green</code> (for video mixers), <code>&amp;title=0</code> to hide the title, <code>&amp;size=30</code> to change the digit size.</p>
-      </section>
+      <details class="card" data-k="share"><summary><b>Share screens</b> <span class="hint">Stage screen for the speaker, agenda for the crew</span></summary>
+        ${link('Stage screen', 'Open it fullscreen on the speaker monitor. Viewers cannot change anything.', base + '/output')}
+        ${link('Agenda', 'List of talks with the current one highlighted.', base + '/agenda')}
+        ${link('Your control link (private)', 'This page. Anyone with it can control the timer. Save it: it is the only way back in.', `${base}/control?key=${key}`, true)}
+        <p class="hint">Stage screen options: <code>?theme=light</code> or <code>?theme=green</code>, <code>&amp;title=0</code>, <code>&amp;size=30</code>.</p>
+      </details>
+      <details class="card" data-k="guide"><summary><b>How this works</b> <span class="hint">30 seconds</span></summary>
+        <ol><li>Open the <b>stage screen</b> on the speaker's monitor (see Share screens, press F11 for fullscreen).</li>
+        <li>Press <b>Start</b>. The stage screen counts down by itself.</li>
+        <li>Type a <b>message</b> for the speaker, press Show.</li>
+        <li><b>Next talk</b> moves to the following one.</li></ol></details>
 
-      <section><h2><span class="n">2</span> Now running</h2>
-        <div id="status" class="status"></div>
+      <section class="nowbox"><div id="status" class="status"></div>
         <div id="big" class="big sm"></div>
         <div class="row ctl">
-          <button data-a="start" class="primary">▶ Start</button><button data-a="pause">⏸ Pause</button><button data-a="reset" title="Back to the full time">↺ Restart this talk</button>
-          <button data-a="prev">⏮ Previous talk</button><button data-a="next">Next talk ⏭</button>
-          <button data-a="adj" data-s="60" title="Give the speaker one more minute">+1 min</button><button data-a="adj" data-s="-60" title="Take one minute away">−1 min</button>
+          ${running ? '<button data-a="pause" class="primary">⏸ Pause</button>' : '<button data-a="start" class="primary">▶ Start</button>'}
+          <button data-a="next">Next talk ⏭</button>
+          <details class="menu" data-k="more"><summary class="btn">More</summary><div class="pop">
+            <button data-a="prev">⏮ Previous talk</button><button data-a="reset">↺ Restart this talk</button>
+            <button data-a="adj" data-s="60">+1 min</button><button data-a="adj" data-s="-60">−1 min</button></div></details>
         </div>
-        <p class="hint">Keyboard: Space start/pause, N next, P previous, R restart, ↑/↓ add or remove a minute.</p>
       </section>
 
-      <section><h2><span class="n">3</span> Schedule</h2>
-        <p class="hint">Your talks, in order. Press ▶ on a talk to run it. Times are minutes:seconds, for example 10:00 or 5:30 (a plain number means minutes).</p>
+      <section><h2>Schedule</h2>
         <div class="tl">${room.timers.map((t, i) => `<div class="trow ${t.id === room.run.timerId ? 'cur' : ''}" data-id="${t.id}">
-          <div class="tplay"><button data-a="startid" title="Run this talk now">▶</button><div class="idx">${i + 1}</div></div>
-          <label>Title<input data-f="title" value="${esc(t.title)}" placeholder="Talk title"></label>
-          <label>Speaker<input data-f="speaker" value="${esc(t.speaker)}" placeholder="Optional"></label>
-          <label>Time (min:sec)<input data-f="duration" value="${durText(t.duration)}" inputmode="numeric" placeholder="10:00"></label>
-          <label>Type<select data-f="mode">${Object.entries(TYPES).map(([k, v]) => `<option value="${k}" ${k === t.mode ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
-          <label class="chk"><input data-f="linked" type="checkbox" ${t.linked ? 'checked' : ''}> Start next automatically</label>
-          <div class="tact"><button data-a="sched" title="Start this talk at a set time of day">Schedule</button><button data-a="up" title="Move up">↑</button><button data-a="down" title="Move down">↓</button><button data-a="del" title="Delete this talk" class="danger">Delete</button></div>
+          <button data-a="startid" class="tplay" title="Run this talk now" aria-label="Run talk ${i + 1}">▶</button>
+          <input data-f="title" value="${esc(t.title)}" placeholder="Talk title" aria-label="Title">
+          <input data-f="speaker" value="${esc(t.speaker)}" placeholder="Speaker" aria-label="Speaker">
+          <input data-f="duration" class="dur-in" value="${durText(t.duration)}" inputmode="numeric" placeholder="10:00" title="Minutes:seconds" aria-label="Time, minutes:seconds">
+          <details class="menu" data-k="m-${t.id}"><summary class="btn" aria-label="Talk options">⋯</summary><div class="pop">
+            <label>Type<select data-f="mode">${Object.entries(TYPES).map(([k, v]) => `<option value="${k}" ${k === t.mode ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
+            <label class="chk"><input data-f="linked" type="checkbox" ${t.linked ? 'checked' : ''}> Start next automatically</label>
+            <button data-a="sched">Schedule start time</button>
+            <div class="row"><button data-a="up">↑ Move up</button><button data-a="down">↓ Move down</button></div>
+            <button data-a="del" class="danger">Delete talk</button></div></details>
         </div>`).join('')}</div>
         <button data-a="add">+ Add a talk</button>
-        <p class="hint">${room.schedule ? `Scheduled start: ${new Date(room.schedule.at).toLocaleString()} (<a href="#" data-a="unsched">cancel</a>)` : 'Types: Countdown counts down to zero (turns yellow, then red, then flashes when over). Count up shows time elapsed. Clock shows the time of day.'}</p>
+        <p class="hint">Time is minutes:seconds (10:00 or 5:30; a plain number means minutes).${room.schedule ? ` Scheduled start: ${new Date(room.schedule.at).toLocaleString()} (<a href="#" data-a="unsched">cancel</a>)` : ''}</p>
       </section>
 
-      <section><h2><span class="n">4</span> Message to the speaker</h2>
-        <p class="hint">Shows big on the stage screen until you hide it.</p>
+      <section><h2>Message to the speaker</h2>
         <div class="row"><input id="mt" placeholder='e.g. "2 minutes left"' value="${esc(room.message.text)}" class="grow">
+          <button data-a="show" class="primary">${msgOn ? 'Update' : 'Show on stage'}</button>${msgOn ? '<button data-a="hide">Hide</button>' : ''}</div>
+        <details class="menu inline" data-k="mopt"><summary class="link">Color, flash and quick messages</summary><div class="row">
           <select id="mc"><option value="white">White</option><option value="green">Green: all good</option><option value="yellow">Yellow: warning</option><option value="red">Red: stop</option></select>
-          <label class="chk"><input type="checkbox" id="mf" ${room.message.flash ? 'checked' : ''}> Flash</label>
-          <button data-a="show" class="primary">Show on stage</button><button data-a="hide">Hide</button></div>
-        <div class="row quick">Quick:${['5 min left', '2 min left', '1 min left', 'Wrap up'].map(m => `<button data-q="${m}">${m}</button>`).join('')}</div>
+          <label class="chk"><input type="checkbox" id="mf" ${room.message.flash ? 'checked' : ''}> Flash</label></div>
+          <div class="row quick">${['5 min left', '2 min left', '1 min left', 'Wrap up'].map(m => `<button data-q="${m}">${m}</button>`).join('')}</div></details>
       </section>
-      <p class="foot">Timedstage demo. Rooms are kept only while the server is awake.</p></main>`;
+      <p class="foot">Keyboard: Space start/pause, N next, P previous, R restart, ↑/↓ ±1 min. Timedstage demo: rooms are kept only while the server is awake.</p></main>`;
+    app.querySelectorAll('details[data-k]').forEach(d => { if (open.has(d.dataset.k)) d.open = true; });
     $('#mc').value = room.message.color;
     bindControls();
   }
