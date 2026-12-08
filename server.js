@@ -48,6 +48,7 @@ http.createServer(async (req, res) => {
       try { apply(room, b); } catch (e) { return json(res, 400, { error: e.message }); }
       dirty = true; broadcast(room); return json(res, 200, { ok: true, room: publicRoom(room) });
     }
+    if (p === '/healthz') return json(res, 200, { ok: true, rooms: rooms.size });
     if (p === '/api/time') return json(res, 200, { now: Date.now() });
     if (p === '/api/rooms' && req.method === 'POST') {
       const b = await body(req); const r = newRoom(String(b.name || '').slice(0, 120) || undefined);

@@ -23,3 +23,12 @@ td:first-child,td:last-child{white-space:nowrap;width:1%}
 body.light{background:#fff}body.green{background:#0b0}
 .out.light .big.yellow{color:#b80}.out.light .big.red,.out.light .big.overtime{color:#c00}
 body{overflow-x:hidden}
+@media (max-width:640px){
+  main{padding:10px}
+  table,tbody,tr{display:block}
+  tr{border:1px solid #333;border-radius:8px;margin:8px 0;padding:6px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+  td{display:block;width:auto!important;padding:0}
+  td:nth-child(2){flex:1 1 100%} td:nth-child(3){flex:1 1 100%} td:nth-child(4) input{width:6em}
+  button{min-height:40px}
+  .big.sm{font-size:24vw}
+}

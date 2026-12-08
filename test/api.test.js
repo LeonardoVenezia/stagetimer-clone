@@ -21,3 +21,10 @@ test('bearer action API: 401 without token, 200 with, state updates', async () =
     assert.equal((await fetch(url, { method: 'POST', headers: { authorization: `Bearer ${key}` }, body: '{"type":"zzz"}' })).status, 400);
   } finally { p.kill(); }
 });
+
+test('healthz', async () => {
+  const port = 3700 + Math.floor(Math.random() * 100);
+  const p = spawn('node', ['server.js'], { env: { ...process.env, PORT: port, DATA_FILE: `/tmp/hz-${port}.json` } });
+  await once(p.stdout, 'data');
+  try { assert.equal((await (await fetch(`http://localhost:${port}/healthz`)).json()).ok, true); } finally { p.kill(); }
+});

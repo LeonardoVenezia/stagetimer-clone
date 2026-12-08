@@ -31,3 +31,7 @@ Accounts, REST API with tokens, Companion/OBS/Stream Deck integrations, desktop 
 
 ## License
 [PolyForm Noncommercial 1.0.0](LICENSE): free for noncommercial use; commercial use needs the author's permission. Source-available, not OSI open source.
+
+## Docker
+    docker build -t stagetimer-clone . && docker run -p 3000:3000 -v st-data:/data stagetimer-clone
+Health check at `/healthz`. Mount `/data` to keep rooms across restarts. (Dockerfile not built here: no Docker in the dev sandbox.)
