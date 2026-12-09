@@ -34,6 +34,7 @@ const D = {
     startsAt: 'Event starts at', startsHelp: 'Set a start time to see when each talk begins and ends.', total: 'Total', endsAt: 'Ends at',
     csv: 'CSV import / export', csvExport: 'Download talks as CSV', csvImport: 'Add talks from a CSV file', csvHelp: 'Columns: title, speaker, time (like 10:00). Works with Excel and Google Sheets.', csvBad: 'Could not read that file. Use columns: title, speaker, time (minutes:seconds, like 10:00).',
     defName: 'Untitled event', defT1: 'Opening', defT2: 'Keynote', defSp: 'Speaker',
+    section: 'Section name', addSection: '+ Add a section', newSection: 'New section', delSec: 'Delete section',
     newTalk: 'New talk', language: 'Language'
   },
   es: {
@@ -68,6 +69,7 @@ const D = {
     startsAt: 'El evento empieza a las', startsHelp: 'Poné una hora de inicio para ver cuándo empieza y termina cada charla.', total: 'Total', endsAt: 'Termina a las',
     csv: 'Importar / exportar CSV', csvExport: 'Descargar charlas en CSV', csvImport: 'Agregar charlas desde un CSV', csvHelp: 'Columnas: título, orador, tiempo (como 10:00). Funciona con Excel y Google Sheets.', csvBad: 'No pude leer ese archivo. Usá columnas: título, orador, tiempo (minutos:segundos, como 10:00).',
     defName: 'Evento sin nombre', defT1: 'Apertura', defT2: 'Charla principal', defSp: 'Orador',
+    section: 'Nombre de la sección', addSection: '+ Agregar sección', newSection: 'Nueva sección', delSec: 'Borrar sección',
     newTalk: 'Nueva charla', language: 'Idioma'
   }
 };

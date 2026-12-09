@@ -68,7 +68,7 @@ function render() {
     const pl = plan(room);
     app.innerHTML = `<header class="top"><b>Timedstage</b><span>${t('agenda')}</span>${langSel()}</header><main><h1>${esc(room.name)}</h1>
       <p class="hint">${t('agendaHint')}</p>
-      ${pl.end ? `<p class="hint">${t('endsAt')}: <b>${pl.end}</b></p>` : ''}<ol class="agenda">${room.timers.map(x => `<li class="${x.id === room.run.timerId ? 'cur' : ''}"><div><b>${esc(x.title)}</b>${x.speaker ? ` <span class="sp">${esc(x.speaker)}</span>` : ''}${x.id === room.run.timerId ? ` <em class="now">${t('now')}</em>` : ''}</div><span class="dur">${pl.rows.find(r => r.id === x.id).start ? pl.rows.find(r => r.id === x.id).start + '–' + pl.rows.find(r => r.id === x.id).end + ' · ' : ''}${durText(x.duration)}</span></li>`).join('')}</ol>${msgHtml()}</main>`; bindLang();
+      ${pl.end ? `<p class="hint">${t('endsAt')}: <b>${pl.end}</b></p>` : ''}<ol class="agenda">${room.timers.map(x => x.heading ? `<li class="hd"><b>${esc(x.title)}</b></li>` : `<li class="${x.id === room.run.timerId ? 'cur' : ''}"><div><b>${esc(x.title)}</b>${x.speaker ? ` <span class="sp">${esc(x.speaker)}</span>` : ''}${x.id === room.run.timerId ? ` <em class="now">${t('now')}</em>` : ''}</div><span class="dur">${pl.rows.find(r => r.id === x.id).start ? pl.rows.find(r => r.id === x.id).start + '–' + pl.rows.find(r => r.id === x.id).end + ' · ' : ''}${durText(x.duration)}</span></li>`).join('')}</ol>${msgHtml()}</main>`; bindLang();
   } else {
     if (!key) { app.innerHTML = `<main><h1>${t('notCtl')}</h1><p>${t('notCtlD')}</p><p><a href="/">${t('goHome')}</a></p></main>`; return; }
     const base = `${location.origin}/r/${room.id}`;
@@ -105,7 +105,7 @@ function render() {
 
       <section><h2>${t('schedule')}</h2>
         <div class="row startrow"><label class="chk">${t('startsAt')} <input type="time" id="startAt" value="${room.startAt || ''}"></label><span class="hint">${pl.end ? `${t('total')}: ${durText(pl.total)} · ${t('endsAt')} ${pl.end}` : t('startsHelp')}</span></div>
-        <div class="tl">${room.timers.map((x, i) => `<div class="trow ${x.id === room.run.timerId ? 'cur' : ''}" data-id="${x.id}">
+        <div class="tl">${room.timers.map((x, i) => x.heading ? `<div class="trow hrow" data-id="${x.id}"><span class="hmark">§</span><input data-f="title" class="hin" value="${esc(x.title)}" aria-label="${t('section')}"><span class="plan">${pl.rows[i].start || ''}</span><details class="menu" data-k="m-${x.id}"><summary class="btn" aria-label="${t('talkOpts')}">⋯</summary><div class="pop"><div class="row"><button data-a="up">${t('up')}</button><button data-a="down">${t('down')}</button></div><button data-a="del" class="danger">${t('delSec')}</button></div></details></div>` : `<div class="trow ${x.id === room.run.timerId ? 'cur' : ''}" data-id="${x.id}">
           <button data-a="startid" class="tplay" title="${t('runTalk')}" aria-label="${t('runTalk')} ${i + 1}">▶</button>
           <input data-f="title" value="${esc(x.title)}" placeholder="${t('talkTitle')}" aria-label="${t('talkTitle')}">
           <input data-f="speaker" value="${esc(x.speaker)}" placeholder="${t('speaker')}" aria-label="${t('speaker')}">
@@ -118,7 +118,7 @@ function render() {
             <div class="row"><button data-a="up">${t('up')}</button><button data-a="down">${t('down')}</button></div>
             <button data-a="del" class="danger">${t('del')}</button></div></details>
         </div>`).join('')}</div>
-        <div class="row"><button data-a="add">${t('addTalk')}</button>
+        <div class="row"><button data-a="add">${t('addTalk')}</button><button data-a="addh">${t('addSection')}</button>
           <details class="menu" data-k="csv"><summary class="link">${t('csv')}</summary><div class="pop"><button data-a="csvout">${t('csvExport')}</button><button data-a="csvin">${t('csvImport')}</button><span class="hint">${t('csvHelp')}</span></div></details>
           <input type="file" id="csvfile" accept=".csv,text/csv,text/plain" hidden></div>
         <p class="hint">${t('timeHelp')}${room.schedule ? ` ${t('schedAt')}: ${new Date(room.schedule.at).toLocaleString()} (<a href="#" data-a="unsched">${t('cancel')}</a>)` : ''}</p>
@@ -182,6 +182,7 @@ function bindControls() {
     else if (a === 'add') act({ type: 'addTimer', timer: { title: t('newTalk'), duration: 600 } });
     else if (a === 'csvout') { const u = URL.createObjectURL(new Blob(['\ufeff' + toCsv(room.timers)], { type: 'text/csv' })); const l = document.createElement('a'); l.href = u; l.download = (room.name || 'event').replace(/[^\w-]+/g, '_') + '.csv'; l.click(); setTimeout(() => URL.revokeObjectURL(u), 1000); }
     else if (a === 'csvin') $('#csvfile').click();
+    else if (a === 'addh') act({ type: 'addHeading', title: t('newSection') })
     else if (a === 'unsched') act({ type: 'schedule', at: null });
     else if (a === 'sched') { const v = prompt(t('schedAsk')); if (v === null) return; const mm = v.match(/^(\d{1,2}):(\d{2})$/);
       if (!v) act({ type: 'schedule', at: null }); else if (mm) { const d = new Date(now()); d.setHours(+mm[1], +mm[2], 0, 0); if (d.getTime() <= now()) d.setDate(d.getDate() + 1); act({ type: 'schedule', id, at: d.getTime() }); } else alert(t('schedBad')); }

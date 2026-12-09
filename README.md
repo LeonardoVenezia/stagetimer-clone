@@ -44,3 +44,7 @@ The UI is English by default with a Spanish translation. Pick it in the header s
 ## CSV
 
 In the control panel, Schedule, "CSV import / export": download the talks as `title,speaker,time` or add talks from a CSV (time is minutes:seconds, a plain number means minutes). New rooms start with example talks in the chosen language.
+
+## Sections
+
+"+ Add a section" adds a heading row to group talks (for example Morning / Afternoon). Headings have no time and are skipped by Next/Previous and automatic advance; they show in the agenda.

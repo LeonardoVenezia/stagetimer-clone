@@ -14,8 +14,8 @@ export function newRoom(name = 'Untitled event') {
   };
 }
 
-export function newTimer({ title = 'Timer', speaker = '', duration = 300, mode = 'countdown', wrapYellow = 60, wrapRed = 15, linked = false } = {}) {
-  return { id: id(3), title, speaker, duration: Math.max(0, Math.round(duration)), mode, wrapYellow, wrapRed, linked: !!linked };
+export function newTimer({ title = 'Timer', speaker = '', duration = 300, mode = 'countdown', wrapYellow = 60, wrapRed = 15, linked = false, heading = false } = {}) {
+  return { id: id(3), title, speaker: heading ? '' : speaker, duration: heading ? 0 : Math.max(0, Math.round(duration)), mode, wrapYellow, wrapRed, linked: !!linked && !heading, heading: !!heading };
 }
 
 export function elapsed(run, now) {
@@ -69,7 +69,7 @@ export function apply(room, a, now = Date.now()) {
       [room.timers[i], room.timers[j]] = [room.timers[j], room.timers[i]]; break;
     }
     case 'start': { // start (or resume) a timer
-      const tid = a.id || run.timerId || room.timers[0]?.id; if (!tid) break;
+      const tid = a.id || run.timerId || room.timers.find(t => !t.heading)?.id; if (!tid || room.timers.find(t => t.id === tid)?.heading) break;
       if (tid !== run.timerId) Object.assign(run, { timerId: tid, elapsedBase: 0 });
       if (!run.running) { run.running = true; run.startedAt = now; }
       break;
@@ -77,7 +77,8 @@ export function apply(room, a, now = Date.now()) {
     case 'pause': if (run.running) { run.elapsedBase += now - run.startedAt; run.running = false; } break;
     case 'reset': Object.assign(run, { running: false, elapsedBase: 0, startedAt: 0 }); break;
     case 'next': case 'prev': {
-      const i = idx(); const j = a.type === 'next' ? i + 1 : i - 1;
+      const step = a.type === 'next' ? 1 : -1; let j = idx() + step;
+      while (room.timers[j]?.heading) j += step;
       const t = room.timers[j]; if (!t) break;
       Object.assign(run, { timerId: t.id, running: true, startedAt: now, elapsedBase: 0 }); break;
     }
@@ -95,6 +96,7 @@ export function apply(room, a, now = Date.now()) {
       const at = Math.round(+a.at); if (!Number.isFinite(at)) throw new Error('bad time');
       room.schedule = { id: a.id, at }; break;
     }
+    case 'addHeading': room.timers.push(newTimer({ title: String(a.title || 'Section').slice(0, 120), heading: true })); break;
     case 'importTimers': { // append many talks at once (CSV import)
       if (!Array.isArray(a.timers)) throw new Error('bad timers');
       for (const t of a.timers.slice(0, 200)) room.timers.push(newTimer({ title: String(t.title || 'Talk').slice(0, 120), speaker: String(t.speaker || '').slice(0, 120), duration: Math.min(86400, +t.duration || 0) }));
@@ -136,10 +138,11 @@ export function autoAdvance(room, now = Date.now()) {
   for (let guard = 0; guard < 50; guard++) {
     const run = room.run; if (!run.running) break;
     const i = room.timers.findIndex(t => t.id === run.timerId); const t = room.timers[i];
-    if (!t || !t.linked || t.mode !== 'countdown' || !room.timers[i + 1]) break;
+    let n = i + 1; while (room.timers[n]?.heading) n++;
+    if (!t || !t.linked || t.mode !== 'countdown' || !room.timers[n]) break;
     const endAt = run.startedAt + t.duration * 1000 - run.elapsedBase;
     if (now < endAt) break;
-    Object.assign(run, { timerId: room.timers[i + 1].id, startedAt: endAt, elapsedBase: 0 });
+    Object.assign(run, { timerId: room.timers[n].id, startedAt: endAt, elapsedBase: 0 });
     room.version++; changed = true;
   }
   return changed;

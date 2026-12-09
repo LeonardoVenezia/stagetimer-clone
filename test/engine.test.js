@@ -95,3 +95,17 @@ test('csv: round trip with quotes, commas and header; bad time rejected', () => 
   assert.throws(() => parseCsv('a,b,nope'));
   const r = newRoom(); apply(r, { type: 'importTimers', timers: back }); assert.equal(r.timers.length, 2);
 });
+
+test('headings are skipped by start/next/prev, linked advance and have zero duration', () => {
+  const r = newRoom(); apply(r, { type: 'addHeading', title: 'Morning' });
+  r.timers.push(newTimer({ title: 'A', duration: 60, linked: true }));
+  apply(r, { type: 'addHeading', title: 'Afternoon' });
+  r.timers.push(newTimer({ title: 'B', duration: 60 }));
+  apply(r, { type: 'start' }, 1000); assert.equal(r.timers.find(t => t.id === r.run.timerId).title, 'A');
+  apply(r, { type: 'next' }, 2000); assert.equal(r.timers.find(t => t.id === r.run.timerId).title, 'B');
+  apply(r, { type: 'prev' }, 3000); assert.equal(r.timers.find(t => t.id === r.run.timerId).title, 'A');
+  apply(r, { type: 'start', id: r.timers[0].id }, 3500); assert.equal(r.timers.find(t => t.id === r.run.timerId).title, 'A');
+  Object.assign(r.run, { startedAt: 3000, elapsedBase: 0, running: true });
+  assert.equal(autoAdvance(r, 3000 + 61000), true); assert.equal(r.timers.find(t => t.id === r.run.timerId).title, 'B');
+  assert.equal(plan(Object.assign(r, { startAt: '10:00' })).total, 120);
+});
