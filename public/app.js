@@ -1,4 +1,4 @@
-import { display, fmt, parseDuration, plan } from '/engine.js';
+import { display, fmt, parseDuration, plan, toCsv, parseCsv } from '/engine.js';
 import { LANGS, lang, initLang, setLang, t } from '/i18n.js';
 const $ = s => document.querySelector(s), app = $('#app');
 const parts = location.pathname.split('/').filter(Boolean); // r, id, view
@@ -36,7 +36,7 @@ if (!parts.length) {
   bindLang();
   $('#go').onclick = async () => {
     $('#go').disabled = true; $('#go').textContent = t('creating');
-    const r = await (await fetch('/api/rooms', { method: 'POST', body: '{}' })).json();
+    const r = await (await fetch('/api/rooms', { method: 'POST', body: JSON.stringify({ name: t('defName'), timers: [{ title: t('defT1'), duration: 300 }, { title: t('defT2'), speaker: t('defSp'), duration: 1200 }] }) })).json();
     location.href = `/r/${r.id}/control?key=${r.key}&welcome=1`;
   };
 } else {
@@ -118,7 +118,9 @@ function render() {
             <div class="row"><button data-a="up">${t('up')}</button><button data-a="down">${t('down')}</button></div>
             <button data-a="del" class="danger">${t('del')}</button></div></details>
         </div>`).join('')}</div>
-        <button data-a="add">${t('addTalk')}</button>
+        <div class="row"><button data-a="add">${t('addTalk')}</button>
+          <details class="menu" data-k="csv"><summary class="link">${t('csv')}</summary><div class="pop"><button data-a="csvout">${t('csvExport')}</button><button data-a="csvin">${t('csvImport')}</button><span class="hint">${t('csvHelp')}</span></div></details>
+          <input type="file" id="csvfile" accept=".csv,text/csv,text/plain" hidden></div>
         <p class="hint">${t('timeHelp')}${room.schedule ? ` ${t('schedAt')}: ${new Date(room.schedule.at).toLocaleString()} (<a href="#" data-a="unsched">${t('cancel')}</a>)` : ''}</p>
       </section>
 
@@ -160,6 +162,7 @@ document.addEventListener('keydown', e => {
 });
 function bindControls() {
   $('#startAt').onchange = e => act({ type: 'setStart', time: e.target.value });
+  $('#csvfile').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { const timers = parseCsv((await f.text()).replace(/^\ufeff/, '')); if (!timers.length) throw new Error('empty'); act({ type: 'importTimers', timers }); } catch { alert(t('csvBad')); } e.target.value = ''; };
   $('#name').onchange = e => act({ type: 'rename', name: e.target.value });
   app.querySelectorAll('[data-copy]').forEach(b => b.onclick = async () => {
     try { await navigator.clipboard.writeText(b.dataset.copy); } catch { const i = b.closest('.share').querySelector('input'); i.select(); document.execCommand('copy'); }
@@ -177,6 +180,8 @@ function bindControls() {
     else if (a === 'down') act({ type: 'move', id, dir: 1 });
     else if (a === 'del') { if (confirm(t('delAsk'))) act({ type: 'deleteTimer', id }); }
     else if (a === 'add') act({ type: 'addTimer', timer: { title: t('newTalk'), duration: 600 } });
+    else if (a === 'csvout') { const u = URL.createObjectURL(new Blob(['\ufeff' + toCsv(room.timers)], { type: 'text/csv' })); const l = document.createElement('a'); l.href = u; l.download = (room.name || 'event').replace(/[^\w-]+/g, '_') + '.csv'; l.click(); setTimeout(() => URL.revokeObjectURL(u), 1000); }
+    else if (a === 'csvin') $('#csvfile').click();
     else if (a === 'unsched') act({ type: 'schedule', at: null });
     else if (a === 'sched') { const v = prompt(t('schedAsk')); if (v === null) return; const mm = v.match(/^(\d{1,2}):(\d{2})$/);
       if (!v) act({ type: 'schedule', at: null }); else if (mm) { const d = new Date(now()); d.setHours(+mm[1], +mm[2], 0, 0); if (d.getTime() <= now()) d.setDate(d.getDate() + 1); act({ type: 'schedule', id, at: d.getTime() }); } else alert(t('schedBad')); }

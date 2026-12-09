@@ -95,6 +95,11 @@ export function apply(room, a, now = Date.now()) {
       const at = Math.round(+a.at); if (!Number.isFinite(at)) throw new Error('bad time');
       room.schedule = { id: a.id, at }; break;
     }
+    case 'importTimers': { // append many talks at once (CSV import)
+      if (!Array.isArray(a.timers)) throw new Error('bad timers');
+      for (const t of a.timers.slice(0, 200)) room.timers.push(newTimer({ title: String(t.title || 'Talk').slice(0, 120), speaker: String(t.speaker || '').slice(0, 120), duration: Math.min(86400, +t.duration || 0) }));
+      break;
+    }
     case 'setStart': { // planned event start, 'HH:MM' (24h) or empty to clear
       if (!a.time) { room.startAt = null; break; }
       if (!/^([01]?\d|2[0-3]):[0-5]\d$/.test(a.time)) throw new Error('bad time');
@@ -146,4 +151,29 @@ export function parseDuration(v) {
   if (/^\d+$/.test(v)) return +v * 60;
   const m = v.match(/^(?:(\d+):)?(\d{1,2}):(\d{2})$/); if (!m) return null;
   return (+m[1] || 0) * 3600 + +m[2] * 60 + +m[3];
+}
+
+// CSV for talks: columns title,speaker,time (min:sec). Quotes follow RFC 4180. A header row is optional.
+const q = s => /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+const mmss = s => { const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60, p = n => String(n).padStart(2, '0'); return h ? `${h}:${p(m)}:${p(x)}` : `${m}:${p(x)}`; };
+export const toCsv = timers => ['title,speaker,time', ...timers.map(t => [q(t.title), q(t.speaker), mmss(t.duration)].join(','))].join('\r\n') + '\r\n';
+export function parseCsv(text) {
+  const rows = []; let row = [], cur = '', inq = false, any = false;
+  const end = () => { row.push(cur); if (row.some(c => c.trim())) rows.push(row); row = []; cur = ''; any = false; };
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (inq) { if (c === '"') { if (text[i + 1] === '"') { cur += '"'; i++; } else inq = false; } else cur += c; }
+    else if (c === '"' && !cur) { inq = true; any = true; }
+    else if (c === ',' ) { row.push(cur); cur = ''; any = true; }
+    else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; end(); }
+    else cur += c;
+  }
+  if (cur || any) end();
+  const out = [];
+  for (const r of rows.slice(0, 501)) {
+    const d = parseDuration((r[2] || '').trim());
+    if (d == null) { if (!out.length && /^title$/i.test(r[0].trim())) continue; throw new Error('bad time: ' + (r[2] || '')); }
+    out.push({ title: r[0].trim().slice(0, 120) || 'Talk', speaker: (r[1] || '').trim().slice(0, 120), duration: d });
+  }
+  return out;
 }

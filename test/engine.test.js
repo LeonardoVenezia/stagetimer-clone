@@ -85,3 +85,13 @@ test('plan: clock times from the event start', () => {
   assert.throws(() => apply(r, { type: 'setStart', time: '25:00' }));
   apply(r, { type: 'setStart', time: '' }); assert.equal(r.startAt, null);
 });
+
+import { toCsv, parseCsv } from '../engine.js';
+test('csv: round trip with quotes, commas and header; bad time rejected', () => {
+  const ts = [newTimer({ title: 'Say "hi", all', speaker: 'Ana, B', duration: 330 }), newTimer({ title: 'Long', duration: 3725 })];
+  const back = parseCsv(toCsv(ts));
+  assert.deepEqual(back, [{ title: 'Say "hi", all', speaker: 'Ana, B', duration: 330 }, { title: 'Long', speaker: '', duration: 3725 }]);
+  assert.deepEqual(parseCsv('Intro,,5\nQ&A,Bob,10:00\n'), [{ title: 'Intro', speaker: '', duration: 300 }, { title: 'Q&A', speaker: 'Bob', duration: 600 }]);
+  assert.throws(() => parseCsv('a,b,nope'));
+  const r = newRoom(); apply(r, { type: 'importTimers', timers: back }); assert.equal(r.timers.length, 2);
+});

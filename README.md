@@ -40,3 +40,7 @@ Health check at `/healthz`. Mount `/data` to keep rooms across restarts. (Docker
 ## Languages
 
 The UI is English by default with a Spanish translation. Pick it in the header selector or with `?lang=es`. To add a language, add a block in `public/i18n.js` with the same keys as `en` (a test checks this) and its name in `LANGS`.
+
+## CSV
+
+In the control panel, Schedule, "CSV import / export": download the talks as `title,speaker,time` or add talks from a CSV (time is minutes:seconds, a plain number means minutes). New rooms start with example talks in the chosen language.
