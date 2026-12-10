@@ -133,6 +133,30 @@ test('blackout: the stage goes dark and the run is untouched', () => {
   assert.deepEqual(publicRoom(newRoom('x')).blackout, { on: false, show: 'black' }, 'a room saved before blackout existed still reports one');
 });
 
+test('a message for the room ends the blackout; hiding one does not touch it', () => {
+  const r = mk(); apply(r, { type: 'start' }, 0);
+  const bo = (on, show) => { apply(r, { type: 'blackout', on, show }); return r.blackout; };
+  assert.equal(bo(true, 'clock').on, true);
+  apply(r, { type: 'hideMessage' }, 1000);
+  assert.equal(r.blackout.on, true, 'hiding a message leaves the blackout alone');
+  apply(r, { type: 'message', text: '', visible: true }, 1000);
+  assert.equal(r.blackout.on, true, 'an empty message is not something the room has to read');
+  apply(r, { type: 'message', text: 'Volvemos en 5', visible: false }, 1000);
+  assert.equal(r.blackout.on, true, 'a message nobody is showing does not end the blackout');
+  apply(r, { type: 'message', text: 'Volvemos en 5', visible: true }, 1000);
+  assert.deepEqual(r.blackout, { on: false, show: 'clock' }, 'a visible message ends the blackout and keeps what the stage shows');
+  assert.equal(r.message.visible, true, 'and the message is up');
+  apply(r, { type: 'blackout', on: true }, 2000);
+  apply(r, { type: 'ask', text: 'Habra slides?', name: 'Ana' }, 2000);
+  const q = r.questions.at(-1);
+  apply(r, { type: 'questionStatus', id: q.id, status: 'shown' }, 2000);
+  assert.equal(r.blackout.on, false, 'showing an audience question ends the blackout too');
+  assert.equal(r.message.text, 'Habra slides?');
+  apply(r, { type: 'blackout', on: true }, 3000);
+  apply(r, { type: 'questionStatus', id: q.id, status: 'dismissed' }, 3000);
+  assert.equal(r.blackout.on, true, 'dismissing a question does not touch the blackout');
+});
+
 test('setStyle validates and is part of the public room', () => {
   const r = newRoom(); apply(r, { type: 'setStyle', theme: 'green', size: 30, font: 'mono', title: false });
   assert.deepEqual(r.style, { theme: 'green', size: 30, font: 'mono', title: false });

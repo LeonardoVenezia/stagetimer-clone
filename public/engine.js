@@ -16,6 +16,9 @@ export function newRoom(name = 'Untitled event') {
   };
 }
 
+// A visible message on the stage ends the blackout, so nothing sent to the room is ever swallowed.
+const endBlackout = room => { if (room.blackout?.on) room.blackout = { ...room.blackout, on: false }; };
+
 export function newTimer({ title = 'Timer', speaker = '', notes = '', duration = 300, mode = 'countdown', wrapYellow = 60, wrapRed = 15, linked = false, heading = false } = {}) {
   return { id: id(3), title, speaker: heading ? '' : speaker, notes: heading ? '' : String(notes || '').slice(0, 500), duration: heading ? 0 : Math.max(0, Math.round(duration)), mode, wrapYellow, wrapRed, linked: !!linked && !heading, heading: !!heading };
 }
@@ -94,7 +97,11 @@ export function apply(room, a, now = Date.now()) {
     case 'message': room.message = {
       text: String(a.text || '').slice(0, 300), color: ['white', 'green', 'red', 'yellow'].includes(a.color) ? a.color : 'white',
       flash: !!a.flash, visible: !!a.visible && !!a.text,
-    }; break;
+    };
+    // Something meant for the room wins over the blackout: a message nobody can read is worse than
+    // a blackout that ends early. Hiding a message does not touch the blackout.
+    if (room.message.visible) endBlackout(room);
+    break;
     case 'blackout': { // the stage screen goes dark; the run is untouched, so the clock is right when it comes back
       const b = room.blackout || { on: false, show: 'black' };
       // `on` decides; a request that only changes what the stage shows leaves the blackout as it is; no fields toggles.
@@ -124,7 +131,7 @@ export function apply(room, a, now = Date.now()) {
     case 'questionStatus': {
       const q = (room.questions || []).find(x => x.id === a.id); if (!q) throw new Error('no such question');
       if (!['pending', 'shown', 'dismissed'].includes(a.status)) throw new Error('bad status'); q.status = a.status;
-      if (a.status === 'shown') room.message = { text: q.text, color: 'white', flash: false, visible: true };
+      if (a.status === 'shown') { room.message = { text: q.text, color: 'white', flash: false, visible: true }; endBlackout(room); }
       break;
     }
     case 'clearQuestions': room.questions = (room.questions || []).filter(q => q.status === 'pending'); break;

@@ -86,7 +86,7 @@ curl -s -X POST -H "Authorization: Bearer $CTL" -d '{"type":"message","text":"2 
 | `next`, `prev` | | Go to the next or previous talk (section headings are skipped) and run it. | control, operator |
 | `adjust` | `seconds` (number, may be negative) | Add or remove time on the current talk. | control, operator |
 | `fixDelay` | | Accept the delay: over/under goes back to zero and the planned times move by the same amount. | control, operator |
-| `message` | `text`, `color`, `flash`, `visible` | Show a message on the stage screen. | control |
+| `message` | `text`, `color`, `flash`, `visible` | Show a message on the stage screen. A visible message ends a blackout, so nothing sent to the room is swallowed. | control |
 | `hideMessage` | | Hide the message. | control |
 | `blackout` | `on` (true or false), `show` (`black` or `clock`) | Put the stage screen in blackout, or take it out. No fields toggles; `show` alone changes what the stage shows while leaving the blackout as it is. The timer keeps running, so the clock is right when the screen comes back. | control, operator |
 | `addTimer` | `timer`: `{title, speaker, notes, duration (seconds), mode, linked}` | Add a talk at the end. | control |
@@ -171,6 +171,8 @@ curl -s -X POST -H "Authorization: Bearer $CTL" -d '{"type":"blackout","show":"c
 ```
 
 The state of every screen carries `blackout: {"on":true,"show":"clock"}` so a screen that reconnects comes back dark instead of showing the timer to the room.
+
+A message wins over the blackout: `message` with `visible: true` and some text, and `questionStatus` with `shown` (the moderator sending an audience question to the stage), both end the blackout and show what was sent. Hiding a message or dismissing a question leaves the blackout as it is. The control panel asks before it sends a message while the stage is dark, so the operator sees the blackout ending; over the API the same rule applies without the question.
 
 ## Limits
 

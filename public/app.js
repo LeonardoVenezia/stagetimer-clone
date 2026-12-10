@@ -227,6 +227,7 @@ function render() {
       <section><h2>${t('msgT')}</h2>
         <div class="row"><input id="mt" placeholder='${t("msgPh")}' value="${esc(room.message.text)}" class="grow">
           <button data-a="show" class="primary">${msgOn ? t('update') : t('showStage')}</button>${msgOn ? `<button data-a="hide">${t('hide')}</button>` : ''}</div>
+        ${room.blackout?.on ? `<p class="hint bo-hint">${t('stageInBlackout')}</p>` : ''}
         <details class="menu inline" data-k="mopt"><summary class="link">${t('msgOpt')}</summary><div class="row">
           <select id="mc"><option value="white">${t('cWhite')}</option><option value="green">${t('cGreen')}</option><option value="yellow">${t('cYellow')}</option><option value="red">${t('cRed')}</option></select>
           <label class="chk"><input type="checkbox" id="mf" ${room.message.flash ? 'checked' : ''}> ${t('flash')}</label></div>
@@ -348,7 +349,7 @@ function bindControls() {
     else if (a === 'unsched') act({ type: 'schedule', at: null });
     else if (a === 'sched') { const v = prompt(t('schedAsk')); if (v === null) return; const mm = v.match(/^(\d{1,2}):(\d{2})$/);
       if (!v) act({ type: 'schedule', at: null }); else if (mm) { const d = new Date(now()); d.setHours(+mm[1], +mm[2], 0, 0); if (d.getTime() <= now()) d.setDate(d.getDate() + 1); act({ type: 'schedule', id, at: d.getTime() }); } else alert(t('schedBad')); }
-    else if (a === 'show') act({ type: 'message', text: $('#mt').value, color: $('#mc').value, flash: $('#mf').checked, visible: true });
+    else if (a === 'show') { if (room.blackout?.on && !confirm(t('msgEndsBlackout'))) return; act({ type: 'message', text: $('#mt').value, color: $('#mc').value, flash: $('#mf').checked, visible: true }); }
     else if (a === 'hide') act({ type: 'hideMessage' });
     else if (a === 'blackout') act({ type: 'blackout' });
   });
