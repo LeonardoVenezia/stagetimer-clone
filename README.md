@@ -39,6 +39,10 @@ Health check at `/healthz`. Mount `/data` to keep rooms across restarts.
 
 No Docker in the dev sandbox, so `test/dockerfile.test.js` checks the image the cheap way: it walks every local import from `server.js`, lists the files the server reads at runtime (`docs/API.md`, `public/`), and fails if any of them is missing from the `COPY` lines. It then copies exactly the files the Dockerfile lists into an empty directory, starts the server there and fetches the pages, so a missing file breaks the test instead of the deploy. That is how the missing `accounts.js` was caught.
 
+## Testing rule
+
+A test that only asserts `status === 200` measures that the server is alive, not that it works. Every HTTP test here asserts what comes back: the field, the count, the state change, or the exact error body. `test/state-shape.test.js` pins the whole state of each screen (control, operator, moderator, stage, agenda, questions, read key), so a screen that answers 200 with the wrong shape fails there instead of in front of a speaker. Three bugs in this repo were found exactly that way: a revoked key that answered 200 with a public view, a documentation test that passed for the wrong reason, and an operator screen that got the question page's state.
+
 ## Languages
 
 The UI is English by default with a Spanish translation. Pick it in the header selector or with `?lang=es`. To add a language, add a block in `public/i18n.js` with the same keys as `en` (a test checks this) and its name in `LANGS`.
