@@ -114,7 +114,7 @@ function render() {
     if (!key) { app.innerHTML = `<main><h1>${t('notCtl')}</h1><p>${t('notCtlD')}</p></main>`; return; }
     const cur = room.run.timerId;
     app.innerHTML = `<header class="top"><b>Timedstage</b><span>${t('opT')}</span>${langSel()}</header><main class="op">
-      <div id="status" class="status"></div>${readoutHtml()}<div id="big" class="big sm"></div>
+      <div id="status" class="status"></div>${readoutHtml()}<div id="big" class="big sm"></div><div id="curNotes" class="curnotes"></div>
       <div class="opbtns">${room.run.running ? `<button data-a="pause" class="primary">${t('pause')}</button>` : `<button data-a="start" class="primary">${t('start')}</button>`}<button data-a="next">${t('next')}</button></div>
       <div class="opbtns small"><button data-a="prev">${t('prev')}</button><button data-a="adj" data-s="-60">${t('minus1')}</button><button data-a="adj" data-s="60">${t('plus1')}</button></div>${progHtml()}
       <ol class="agenda">${room.timers.map(x => x.heading ? `<li class="hd"><b>${esc(x.title)}</b></li>` : `<li class="${x.id === cur ? 'cur' : ''}" data-id="${x.id}"><div><b>${esc(x.title)}</b>${x.speaker ? ` <span class="sp">${esc(x.speaker)}</span>` : ''}</div><div class="row"><span class="dur">${durText(x.duration)}</span><button data-a="startid" aria-label="${t('runTalk')}">▶</button></div></li>`).join('')}</ol></main>`;
@@ -125,7 +125,7 @@ function render() {
     const pl = plan(room);
     app.innerHTML = `<header class="top"><b>Timedstage</b><span>${t('agenda')}</span>${langSel()}</header><main><h1>${esc(room.name)}</h1>
       <p class="hint">${t('agendaHint')}</p>
-      ${pl.end ? `<p class="hint">${t('endsAt')}: <b>${pl.end}</b></p>` : ''}<ol class="agenda">${room.timers.map(x => x.heading ? `<li class="hd"><b>${esc(x.title)}</b></li>` : `<li class="${x.id === room.run.timerId ? 'cur' : ''}"><div><b>${esc(x.title)}</b>${x.speaker ? ` <span class="sp">${esc(x.speaker)}</span>` : ''}${x.id === room.run.timerId ? ` <em class="now">${t('now')}</em>` : ''}</div><span class="dur">${pl.rows.find(r => r.id === x.id).start ? pl.rows.find(r => r.id === x.id).start + '–' + pl.rows.find(r => r.id === x.id).end + ' · ' : ''}${durText(x.duration)}</span></li>`).join('')}</ol>${msgHtml()}</main>`; bindLang();
+      ${pl.end ? `<p class="hint">${t('endsAt')}: <b>${pl.end}</b></p>` : ''}${qs.get('notes') === '1' ? `<p class="hint">${t('notesOnAgenda')}</p>` : ''}<ol class="agenda">${room.timers.map(x => x.heading ? `<li class="hd"><b>${esc(x.title)}</b></li>` : `<li class="${x.id === room.run.timerId ? 'cur' : ''}"><div><b>${esc(x.title)}</b>${x.speaker ? ` <span class="sp">${esc(x.speaker)}</span>` : ''}${qs.get('notes') === '1' && x.notes ? `<div class="note">${esc(x.notes)}</div>` : ''}${x.id === room.run.timerId ? ` <em class="now">${t('now')}</em>` : ''}</div><span class="dur">${pl.rows.find(r => r.id === x.id).start ? pl.rows.find(r => r.id === x.id).start + '–' + pl.rows.find(r => r.id === x.id).end + ' · ' : ''}${durText(x.duration)}</span></li>`).join('')}</ol>${msgHtml()}</main>`; bindLang();
   } else {
     if (!key) { app.innerHTML = `<main><h1>${t('notCtl')}</h1><p>${t('notCtlD')}</p><p><a href="/">${t('goHome')}</a></p></main>`; return; }
     const base = `${location.origin}/r/${room.id}`;
@@ -171,6 +171,7 @@ function render() {
 
       <section class="nowbox"><div id="status" class="status"></div>
         ${readoutHtml()}
+        <div id="curNotes" class="curnotes"></div>
         <div id="big" class="big sm"></div>
         <div class="row ctl">
           ${running ? `<button data-a="pause" class="primary">${t('pause')}</button>` : `<button data-a="start" class="primary">${t('start')}</button>`}
@@ -193,6 +194,7 @@ function render() {
           <details class="menu" data-k="m-${x.id}"><summary class="btn" aria-label="${t('talkOpts')}">⋯</summary><div class="pop">
             <label>${t('type')}<select data-f="mode">${Object.entries(types()).map(([k, v]) => `<option value="${k}" ${k === x.mode ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
             <label class="chk"><input data-f="linked" type="checkbox" ${x.linked ? 'checked' : ''}> ${t('auto')}</label>
+            <label>${t('notesT')}<textarea data-f="notes" rows="3" placeholder="${t('notesPh')}">${esc(x.notes || '')}</textarea></label>
             <button data-a="sched">${t('schedStart')}</button>
             <div class="row"><button data-a="up">${t('up')}</button><button data-a="down">${t('down')}</button></div>
             <button data-a="del" class="danger">${t('del')}</button></div></details>
@@ -272,6 +274,7 @@ function tick() {
   const est = $('#est'); if (est) est.textContent = info.estimated || '—';
   const pg = $('#pg'); if (pg) { pg.style.width = (info.progress * 100).toFixed(1) + '%'; pg.style.minWidth = info.progress > 0 ? '4px' : '0'; }
   const lf = $('#left'); if (lf) lf.textContent = info.totalMs ? `${fmt(info.leftMs)} ${t('leftT')}` : '';
+  const cn = $('#curNotes'); if (cn) { const cur = room.timers.find(x => x.id === room.run.timerId), txt = cur?.notes || ''; cn.textContent = txt; cn.style.display = txt ? '' : 'none'; }
   const s = $('#status'); if (s) s.innerHTML = !d.timer ? t('idle') :
     `${d.running ? `<span class="dot on"></span> ${t('running')}` : `<span class="dot"></span> ${t('paused')}`}: <b>${esc(d.timer.title)}</b>${d.timer.speaker ? ' · ' + esc(d.timer.speaker) : ''}` + (d.phase === 'overtime' ? ` <em class="now">${t('over')}</em>` : '');
 }

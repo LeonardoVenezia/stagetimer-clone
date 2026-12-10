@@ -14,6 +14,7 @@ test('every screen gets the shape it needs, and none of them gets a key', async 
     const { id, key: CTL } = await (await fetch(`${B}/api/rooms`, { method: 'POST', body: JSON.stringify({ name: 'Gala', timers: [{ title: 'Apertura', speaker: 'Ana', duration: 300 }, { title: 'Charla', duration: 600 }] }) })).json();
     const act = a => fetch(`${B}/api/rooms/${id}/action`, { method: 'POST', body: JSON.stringify({ key: CTL, action: a }) });
     await act({ type: 'setViewPassword', view: 'output', password: 'stage-pass' }); // the stage screen is protected, like in a real show
+    await act({ type: 'updateTimer', id: (await (await fetch(`${B}/api/v1/rooms/${id}`, { headers: { authorization: `Bearer ${CTL}` } })).json()).room.timers[0].id, notes: 'Esperar el video' });
     await act({ type: 'start' });
     assert.equal((await fetch(`${B}/api/rooms/${id}/ask`, { method: 'POST', body: JSON.stringify({ text: 'Pregunta', name: 'Ana' }) })).status, 200);
     const { operatorKey: OP, moderatorKey: MOD, readKey: READ } = (await (await fetch(`${B}/api/v1/rooms/${id}`, { headers: { authorization: `Bearer ${CTL}` } })).json()).room;
@@ -30,11 +31,13 @@ test('every screen gets the shape it needs, and none of them gets a key', async 
     for (const f of ['timers', 'run', 'message', 'style', 'startShiftMs']) assert.ok(f in op, 'the operator state carries ' + f);
     for (const k of ['readKey', 'operatorKey', 'moderatorKey', 'key', 'owner']) assert.ok(!(k in op), 'the operator state must not carry ' + k);
     assert.equal(op.run.timerId, op.timers[0].id); assert.equal(op.timers[1].title, 'Charla');
+    assert.equal(op.timers[0].notes, 'Esperar el video', 'the operator screen gets the notes of the current talk');
     // moderator: the name and nothing else
     assert.deepEqual((await get('moderator', MOD)).room, { id, name: 'Gala', role: 'moderator' });
     // agenda: the list, no countdown timing, no scheduled start
     const ag = (await get('agenda', READ)).room;
     assert.equal(ag.timers.length, 2); assert.equal(ag.run.startedAt, 0); assert.equal(ag.run.elapsedBase, 0); assert.equal(ag.schedule, null);
+    assert.equal(ag.timers[0].notes, 'Esperar el video', 'the agenda can show the notes for the crew (?notes=1)');
     // ask: nothing but the event name
     const ask = (await get('ask', READ)).room;
     assert.deepEqual(ask.timers, []); assert.equal(ask.message.visible, false); assert.deepEqual(ask.style, {}); assert.equal(ask.name, 'Gala');

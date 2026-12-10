@@ -12,6 +12,7 @@ Create a room on the home page. You get a private control link (with key) and pu
 - Landing page, accounts (`/login`, `/dashboard` with duplicate and delete) and a guided control panel
 - Rooms with four keys: control, operator, moderator and read (see "Keys per role")
 - Rundown: countdown, count-up, time of day; reorder, edit, delete, sections, CSV import/export
+- Notes per talk: internal text for the crew, shown on the control panel and the operator screen under the current talk, and on the agenda with `?notes=1`. Never on the stage screen.
 - Start / pause / reset / next / prev / ±1 min, planned start time, scheduled start per talk, linked talks
 - **Timing readout** (control panel and operator screen): time of day, Over/Under against the plan, planned end, estimated finish, and a room progress bar with the time left. Click the over/under to accept a delay: it goes back to zero and the planned times move with it.
 - Wrap-up colours (yellow/red), overtime flashing, beeps on the stage screen

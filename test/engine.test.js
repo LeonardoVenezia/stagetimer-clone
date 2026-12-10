@@ -88,12 +88,16 @@ test('plan: clock times from the event start', () => {
 
 import { toCsv, parseCsv } from '../engine.js';
 test('csv: round trip with quotes, commas and header; bad time rejected', () => {
-  const ts = [newTimer({ title: 'Say "hi", all', speaker: 'Ana, B', duration: 330 }), newTimer({ title: 'Long', duration: 3725 })];
+  const ts = [newTimer({ title: 'Say "hi", all', speaker: 'Ana, B', duration: 330, notes: 'wait for the video, then\ncall Ana' }), newTimer({ title: 'Long', duration: 3725 })];
   const back = parseCsv(toCsv(ts));
-  assert.deepEqual(back, [{ title: 'Say "hi", all', speaker: 'Ana, B', duration: 330 }, { title: 'Long', speaker: '', duration: 3725 }]);
-  assert.deepEqual(parseCsv('Intro,,5\nQ&A,Bob,10:00\n'), [{ title: 'Intro', speaker: '', duration: 300 }, { title: 'Q&A', speaker: 'Bob', duration: 600 }]);
+  assert.deepEqual(back, [{ title: 'Say "hi", all', speaker: 'Ana, B', duration: 330, notes: 'wait for the video, then\ncall Ana' }, { title: 'Long', speaker: '', duration: 3725, notes: '' }]);
+  assert.deepEqual(parseCsv('Intro,,5\nQ&A,Bob,10:00\n'), [{ title: 'Intro', speaker: '', duration: 300, notes: '' }, { title: 'Q&A', speaker: 'Bob', duration: 600, notes: '' }]);
   assert.throws(() => parseCsv('a,b,nope'));
   const r = newRoom(); apply(r, { type: 'importTimers', timers: back }); assert.equal(r.timers.length, 2);
+  assert.equal(r.timers[0].notes, 'wait for the video, then\ncall Ana', 'the notes come back with the talks');
+  apply(r, { type: 'updateTimer', id: r.timers[1].id, notes: 'x'.repeat(600) });
+  assert.equal(r.timers[1].notes.length, 500, 'notes are capped at 500 characters');
+  assert.equal(newTimer({ title: 'H', heading: true, notes: 'nope' }).notes, '', 'a section heading has no notes');
 });
 
 test('headings are skipped by start/next/prev, linked advance and have zero duration', () => {

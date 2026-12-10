@@ -14,8 +14,8 @@ export function newRoom(name = 'Untitled event') {
   };
 }
 
-export function newTimer({ title = 'Timer', speaker = '', duration = 300, mode = 'countdown', wrapYellow = 60, wrapRed = 15, linked = false, heading = false } = {}) {
-  return { id: id(3), title, speaker: heading ? '' : speaker, duration: heading ? 0 : Math.max(0, Math.round(duration)), mode, wrapYellow, wrapRed, linked: !!linked && !heading, heading: !!heading };
+export function newTimer({ title = 'Timer', speaker = '', notes = '', duration = 300, mode = 'countdown', wrapYellow = 60, wrapRed = 15, linked = false, heading = false } = {}) {
+  return { id: id(3), title, speaker: heading ? '' : speaker, notes: heading ? '' : String(notes || '').slice(0, 500), duration: heading ? 0 : Math.max(0, Math.round(duration)), mode, wrapYellow, wrapRed, linked: !!linked && !heading, heading: !!heading };
 }
 
 export function elapsed(run, now) {
@@ -55,8 +55,8 @@ export function apply(room, a, now = Date.now()) {
     case 'addTimer': room.timers.push(newTimer(a.timer || {})); break;
     case 'updateTimer': {
       const t = room.timers.find(x => x.id === a.id); if (!t) throw new Error('no such timer');
-      for (const k of ['title', 'speaker', 'mode', 'duration', 'wrapYellow', 'wrapRed', 'linked'])
-        if (a[k] !== undefined) t[k] = k === 'linked' ? (a[k] === true || a[k] === 'true') : (k === 'title' || k === 'speaker' || k === 'mode') ? String(a[k]).slice(0, 120) : Math.max(0, Math.round(+a[k]));
+      for (const k of ['title', 'speaker', 'mode', 'notes', 'duration', 'wrapYellow', 'wrapRed', 'linked'])
+        if (a[k] !== undefined) t[k] = k === 'linked' ? (a[k] === true || a[k] === 'true') : k === 'notes' ? String(a[k]).slice(0, 500) : (k === 'title' || k === 'speaker' || k === 'mode') ? String(a[k]).slice(0, 120) : Math.max(0, Math.round(+a[k]));
       break;
     }
     case 'deleteTimer':
@@ -130,7 +130,7 @@ export function apply(room, a, now = Date.now()) {
     case 'addHeading': room.timers.push(newTimer({ title: String(a.title || 'Section').slice(0, 120), heading: true })); break;
     case 'importTimers': { // append many talks at once (CSV import)
       if (!Array.isArray(a.timers)) throw new Error('bad timers');
-      for (const t of a.timers.slice(0, 200)) room.timers.push(newTimer({ title: String(t.title || 'Talk').slice(0, 120), speaker: String(t.speaker || '').slice(0, 120), duration: Math.min(86400, +t.duration || 0) }));
+      for (const t of a.timers.slice(0, 200)) room.timers.push(newTimer({ title: String(t.title || 'Talk').slice(0, 120), speaker: String(t.speaker || '').slice(0, 120), notes: String(t.notes || '').slice(0, 500), duration: Math.min(86400, +t.duration || 0) }));
       break;
     }
     case 'setStart': { // planned event start, 'HH:MM' (24h) or empty to clear
@@ -227,7 +227,7 @@ export function parseDuration(v) {
 // CSV for talks: columns title,speaker,time (min:sec). Quotes follow RFC 4180. A header row is optional.
 const q = s => /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
 const mmss = s => { const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60, p = n => String(n).padStart(2, '0'); return h ? `${h}:${p(m)}:${p(x)}` : `${m}:${p(x)}`; };
-export const toCsv = timers => ['title,speaker,time', ...timers.map(t => [q(t.title), q(t.speaker), mmss(t.duration)].join(','))].join('\r\n') + '\r\n';
+export const toCsv = timers => ['title,speaker,time,notes', ...timers.map(t => [q(t.title), q(t.speaker), mmss(t.duration), q(t.notes || '')].join(','))].join('\r\n') + '\r\n';
 export function parseCsv(text) {
   const rows = []; let row = [], cur = '', inq = false, any = false;
   const end = () => { row.push(cur); if (row.some(c => c.trim())) rows.push(row); row = []; cur = ''; any = false; };
@@ -244,7 +244,7 @@ export function parseCsv(text) {
   for (const r of rows.slice(0, 501)) {
     const d = parseDuration((r[2] || '').trim());
     if (d == null) { if (!out.length && /^title$/i.test(r[0].trim())) continue; throw new Error('bad time: ' + (r[2] || '')); }
-    out.push({ title: r[0].trim().slice(0, 120) || 'Talk', speaker: (r[1] || '').trim().slice(0, 120), duration: d });
+    out.push({ title: r[0].trim().slice(0, 120) || 'Talk', speaker: (r[1] || '').trim().slice(0, 120), duration: d, notes: (r[3] || '').trim().slice(0, 500) });
   }
   return out;
 }

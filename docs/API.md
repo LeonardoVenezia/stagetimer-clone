@@ -86,12 +86,12 @@ curl -s -X POST -H "Authorization: Bearer $CTL" -d '{"type":"message","text":"2 
 | `fixDelay` | | Accept the delay: over/under goes back to zero and the planned times move by the same amount. | control, operator |
 | `message` | `text`, `color`, `flash`, `visible` | Show a message on the stage screen. | control |
 | `hideMessage` | | Hide the message. | control |
-| `addTimer` | `timer`: `{title, speaker, duration (seconds), mode, linked}` | Add a talk at the end. | control |
-| `updateTimer` | `id`, any of `title`, `speaker`, `duration`, `mode` (`countdown`, `countup`, `clock`), `wrapYellow`, `wrapRed`, `linked` | Edit a talk. | control |
+| `addTimer` | `timer`: `{title, speaker, notes, duration (seconds), mode, linked}` | Add a talk at the end. | control |
+| `updateTimer` | `id`, any of `title`, `speaker`, `notes` (up to 500 characters, for the crew), `duration`, `mode` (`countdown`, `countup`, `clock`), `wrapYellow`, `wrapRed`, `linked` | Edit a talk. | control |
 | `deleteTimer` | `id` | Delete a talk or section. | control |
 | `move` | `id`, `dir` (`-1` up, `1` down) | Move a talk. | control |
 | `addHeading` | `title` | Add a section heading. | control |
-| `importTimers` | `timers`: `[{title, speaker, duration}]` | Add many talks. | control |
+| `importTimers` | `timers`: `[{title, speaker, notes, duration}]` | Add many talks. | control |
 | `rename` | `name` | Rename the event. | control |
 | `setStart` | `time` (`"09:00"`, empty to clear) | Planned start of the event. | control |
 | `schedule` | `id`, `at` (ms since 1970, `null` clears) | Start a talk at a clock time. | control |
