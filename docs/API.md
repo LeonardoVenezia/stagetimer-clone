@@ -172,6 +172,8 @@ curl -s -X POST -H "Authorization: Bearer $CTL" -d '{"type":"blackout","show":"c
 
 The state of every screen carries `blackout: {"on":true,"show":"clock"}` so a screen that reconnects comes back dark instead of showing the timer to the room.
 
+Every state also carries `blackoutNote`: `{"at":1765300000000,"by":"question","text":"Will the slides be shared?"}` when a blackout ended, or `null`. `by` is `button`, `message` or `question`, so a panel can say why the stage lit up when the person watching it did not do it. A new blackout clears the note.
+
 A message wins over the blackout: `message` with `visible: true` and some text, and `questionStatus` with `shown` (the moderator sending an audience question to the stage), both end the blackout and show what was sent. Hiding a message or dismissing a question leaves the blackout as it is. The control panel asks before it sends a message while the stage is dark, so the operator sees the blackout ending; over the API the same rule applies without the question.
 
 ## Limits

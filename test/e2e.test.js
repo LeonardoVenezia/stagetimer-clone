@@ -18,6 +18,38 @@ async function page(port, url) {
   return { ev, close: () => ws.close() };
 }
 
+test('a blackout ended by someone else leaves a trace on the operator screen', { skip, timeout: 90000 }, async () => {
+  const sp = 3900 + Math.floor(Math.random() * 90), cp = sp + 400;
+  const srv = spawn('node', ['server.js'], { env: { ...process.env, PORT: sp, DATA_FILE: `/tmp/e2e-trace-${sp}.json` } });
+  await once(srv.stdout, 'data');
+  const br = spawn(chrome, ['--headless=new', '--no-sandbox', '--disable-gpu', `--remote-debugging-port=${cp}`, `--user-data-dir=/tmp/e2e-trace-${cp}`, 'about:blank'], { stdio: 'ignore' });
+  try {
+    for (let i = 0; i < 50; i++) { try { await fetch(`http://localhost:${cp}/json/version`); break; } catch { await sleep(200); } }
+    const { id, key } = await (await fetch(`http://localhost:${sp}/api/rooms`, { method: 'POST', body: '{}' })).json();
+    const st = (await (await fetch(`http://localhost:${sp}/api/v1/rooms/${id}`, { headers: { authorization: `Bearer ${key}` } })).json()).room;
+    const act = a => fetch(`http://localhost:${sp}/api/v1/rooms/${id}/actions`, { method: 'POST', headers: { authorization: `Bearer ${key}` }, body: JSON.stringify(a) });
+    await act({ type: 'start' });
+    await fetch(`http://localhost:${sp}/api/rooms/${id}/ask`, { method: 'POST', body: JSON.stringify({ text: 'Habra slides?', name: 'Ana' }) });
+    const ctl = await page(cp, `http://localhost:${sp}/r/${id}/control?key=${key}`);
+    const op = await page(cp, `http://localhost:${sp}/r/${id}/operator?key=${st.operatorKey}`);
+    const mod = await page(cp, `http://localhost:${sp}/r/${id}/moderate?key=${st.moderatorKey}`);
+    await sleep(2000);
+    assert.equal(await op.ev(`getComputedStyle(document.querySelector('#boEnd')).display`), 'none', 'no trace to show at the start');
+    await ctl.ev(`document.querySelector('button[data-a=blackout]').click()`);
+    await sleep(1200);
+    assert.equal(await ctl.ev(`document.querySelector('button[data-a=blackout]').textContent`), 'Blackout on');
+    assert.equal(await op.ev(`getComputedStyle(document.querySelector('#boEnd')).display`), 'none', 'putting the stage in blackout is not an end');
+    await mod.ev(`document.querySelector('[data-s=shown]').click()`);
+    await sleep(1500);
+    const trace = await op.ev(`document.querySelector('#boEnd').textContent`);
+    assert.match(trace, /Blackout ended by a moderator question: Habra slides\?/, `the operator screen says what ended it, got "${trace}"`);
+    assert.equal(await ctl.ev(`document.querySelector('button[data-a=blackout]').textContent`), 'Blackout', 'and the panel shows the blackout is over');
+    await sleep(21000);
+    assert.equal(await op.ev(`getComputedStyle(document.querySelector('#boEnd')).display`), 'none', 'the trace goes away by itself after a few seconds');
+    mod.close(); op.close(); ctl.close();
+  } finally { br.kill(); srv.kill(); }
+});
+
 test('blackout turns the stage screen black and the show keeps running', { skip, timeout: 60000 }, async () => {
   const sp = 3800 + Math.floor(Math.random() * 100), cp = sp + 400;
   const srv = spawn('node', ['server.js'], { env: { ...process.env, PORT: sp, DATA_FILE: `/tmp/e2e-bo-${sp}.json` } });

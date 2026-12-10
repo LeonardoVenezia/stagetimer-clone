@@ -133,7 +133,7 @@ function render() {
     app.innerHTML = `<header class="top"><b>Timedstage</b><span>${t('opT')}</span>${langSel()}</header><main class="op">
       <div id="status" class="status"></div>${readoutHtml()}<div id="big" class="big sm"></div><div id="curNotes" class="curnotes"></div>
       <div class="opbtns">${room.run.running ? `<button data-a="pause" class="primary">${t('pause')}</button>` : `<button data-a="start" class="primary">${t('start')}</button>`}<button data-a="next">${t('next')}</button></div>
-      <div class="opbtns small"><button data-a="prev">${t('prev')}</button><button data-a="adj" data-s="-60">${t('minus1')}</button><button data-a="adj" data-s="60">${t('plus1')}</button><button data-a="blackout" class="bo${room.blackout?.on ? ' on' : ''}">${room.blackout?.on ? t('blackoutOn') : t('blackout')}</button></div>${progHtml()}${screensHtml()}
+      <div class="opbtns small"><button data-a="prev">${t('prev')}</button><button data-a="adj" data-s="-60">${t('minus1')}</button><button data-a="adj" data-s="60">${t('plus1')}</button><button data-a="blackout" class="bo${room.blackout?.on ? ' on' : ''}">${room.blackout?.on ? t('blackoutOn') : t('blackout')}</button></div>${progHtml()}${screensHtml()}<div id="boEnd" class="boend"></div>
       <ol class="agenda">${room.timers.map(x => x.heading ? `<li class="hd"><b>${esc(x.title)}</b></li>` : `<li class="${x.id === cur ? 'cur' : ''}" data-id="${x.id}"><div><b>${esc(x.title)}</b>${x.speaker ? ` <span class="sp">${esc(x.speaker)}</span>` : ''}</div><div class="row"><span class="dur">${durText(x.duration)}</span><button data-a="startid" aria-label="${t('runTalk')}">▶</button></div></li>`).join('')}</ol></main>`;
     bindLang(); bindOU();
     app.querySelectorAll('[data-a]').forEach(b => b.onclick = () => { const k = b.dataset.a, id = b.closest('[data-id]')?.dataset.id;
@@ -199,7 +199,7 @@ function render() {
             <button data-a="adj" data-s="60">${t('plus1')}</button><button data-a="adj" data-s="-60">${t('minus1')}</button>
             <label>${t('blackoutShow')}<select id="bshow"><option value="black"${room.blackout?.show !== 'clock' ? ' selected' : ''}>${t('blackoutBlack')}</option><option value="clock"${room.blackout?.show === 'clock' ? ' selected' : ''}>${t('blackoutClock')}</option></select></label></div></details>
         </div>
-        ${progHtml()}${screensHtml()}
+        ${progHtml()}${screensHtml()}<div id="boEnd" class="boend"></div>
       </section>
 
       <section><h2>${t('schedule')}</h2>
@@ -280,6 +280,7 @@ function modView() {
   };
   load(); setInterval(load, 3000);
 }
+const BO_TRACE_MS = 20000; // how long the blackout-ended note stays on the panel
 let lastPhase = null;
 function beep(f, ms) { try { const c = beep.c ||= new AudioContext(); const o = c.createOscillator(); o.frequency.value = f; o.connect(c.destination); o.start(); o.stop(c.currentTime + ms / 1000); } catch {} }
 function tick() {
@@ -300,6 +301,16 @@ function tick() {
   const est = $('#est'); if (est) est.textContent = info.estimated || '—';
   const pg = $('#pg'); if (pg) { pg.style.width = (info.progress * 100).toFixed(1) + '%'; pg.style.minWidth = info.progress > 0 ? '4px' : '0'; }
   const lf = $('#left'); if (lf) lf.textContent = info.totalMs ? `${fmt(info.leftMs)} ${t('leftT')}` : '';
+  // A blackout can end without the person at this screen doing it (a moderator question, a message from
+  // another panel), so the reason stays visible for a few seconds instead of the stage just lighting up.
+  const be = $('#boEnd');
+  if (be) {
+    const n = room.blackoutNote, age = n?.at ? now() - n.at : Infinity;
+    if (n && age >= -1000 && age < BO_TRACE_MS) {
+      be.textContent = `${t('boEnded')} ${n.by === 'message' ? t('boByMsg') : n.by === 'question' ? t('boByQ') : t('boByBtn')}${n.text ? `: ${n.text}` : ''}`;
+      be.style.display = '';
+    } else be.style.display = 'none';
+  }
   const cn = $('#curNotes'); if (cn) { const cur = room.timers.find(x => x.id === room.run.timerId), txt = cur?.notes || ''; cn.textContent = txt; cn.style.display = txt ? '' : 'none'; }
   const s = $('#status'); if (s) s.innerHTML = !d.timer ? t('idle') :
     `${d.running ? `<span class="dot on"></span> ${t('running')}` : `<span class="dot"></span> ${t('paused')}`}: <b>${esc(d.timer.title)}</b>${d.timer.speaker ? ' · ' + esc(d.timer.speaker) : ''}` + (d.phase === 'overtime' ? ` <em class="now">${t('over')}</em>` : '');

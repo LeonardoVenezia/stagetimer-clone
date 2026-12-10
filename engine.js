@@ -17,7 +17,13 @@ export function newRoom(name = 'Untitled event') {
 }
 
 // A visible message on the stage ends the blackout, so nothing sent to the room is ever swallowed.
-const endBlackout = room => { if (room.blackout?.on) room.blackout = { ...room.blackout, on: false }; };
+// Whoever ends it leaves a note with what ended it, because the person running the show may not be the one
+// who did it (a moderator can send a question from another room) and an unexplained lit-up stage is a scare.
+const endBlackout = (room, by, text = '', now = Date.now()) => {
+  if (!room.blackout?.on) return;
+  room.blackout = { ...room.blackout, on: false };
+  room.blackoutNote = { at: now, by, text: String(text || '').slice(0, 120) };
+};
 
 export function newTimer({ title = 'Timer', speaker = '', notes = '', duration = 300, mode = 'countdown', wrapYellow = 60, wrapRed = 15, linked = false, heading = false } = {}) {
   return { id: id(3), title, speaker: heading ? '' : speaker, notes: heading ? '' : String(notes || '').slice(0, 500), duration: heading ? 0 : Math.max(0, Math.round(duration)), mode, wrapYellow, wrapRed, linked: !!linked && !heading, heading: !!heading };
@@ -100,13 +106,15 @@ export function apply(room, a, now = Date.now()) {
     };
     // Something meant for the room wins over the blackout: a message nobody can read is worse than
     // a blackout that ends early. Hiding a message does not touch the blackout.
-    if (room.message.visible) endBlackout(room);
+    if (room.message.visible) endBlackout(room, 'message', room.message.text, now);
     break;
     case 'blackout': { // the stage screen goes dark; the run is untouched, so the clock is right when it comes back
       const b = room.blackout || { on: false, show: 'black' };
       // `on` decides; a request that only changes what the stage shows leaves the blackout as it is; no fields toggles.
       const on = a.on !== undefined ? !!a.on : a.show !== undefined ? b.on : !b.on;
       room.blackout = { on, show: ['black', 'clock'].includes(a.show) ? a.show : b.show || 'black' };
+      if (on) room.blackoutNote = null; // a fresh blackout makes the old note stale
+      else if (b.on) room.blackoutNote = { at: now, by: 'button', text: '' }; // the person at the panel did this one
       break;
     }
     case 'schedule': { // start timer `id` at absolute epoch ms `at` (null clears)
@@ -131,7 +139,7 @@ export function apply(room, a, now = Date.now()) {
     case 'questionStatus': {
       const q = (room.questions || []).find(x => x.id === a.id); if (!q) throw new Error('no such question');
       if (!['pending', 'shown', 'dismissed'].includes(a.status)) throw new Error('bad status'); q.status = a.status;
-      if (a.status === 'shown') { room.message = { text: q.text, color: 'white', flash: false, visible: true }; endBlackout(room); }
+      if (a.status === 'shown') { room.message = { text: q.text, color: 'white', flash: false, visible: true }; endBlackout(room, 'question', q.text, now); }
       break;
     }
     case 'clearQuestions': room.questions = (room.questions || []).filter(q => q.status === 'pending'); break;
@@ -206,7 +214,7 @@ export function runInfo(room, now = Date.now()) {
   };
 }
 
-export const publicRoom = r => ({ style: r.style || {}, startAt: r.startAt || null, startShiftMs: r.startShiftMs || 0, schedule: r.schedule || null, blackout: r.blackout || { on: false, show: 'black' }, id: r.id, name: r.name, timers: r.timers, run: r.run, message: r.message, version: r.version });
+export const publicRoom = r => ({ style: r.style || {}, startAt: r.startAt || null, startShiftMs: r.startShiftMs || 0, schedule: r.schedule || null, blackout: r.blackout || { on: false, show: 'black' }, blackoutNote: r.blackoutNote || null, id: r.id, name: r.name, timers: r.timers, run: r.run, message: r.message, version: r.version });
 
 // Linked timers: when a running countdown reaches zero and it is `linked`,
 // start the next timer at the exact moment the previous one ended (no drift).

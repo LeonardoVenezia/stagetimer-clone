@@ -157,6 +157,24 @@ test('a message for the room ends the blackout; hiding one does not touch it', (
   assert.equal(r.blackout.on, true, 'dismissing a question does not touch the blackout');
 });
 
+test('whoever ends the blackout leaves a note saying what ended it', () => {
+  const r = mk(); apply(r, { type: 'start' }, 0);
+  assert.equal(r.blackoutNote, undefined, 'nothing to say before the first blackout');
+  apply(r, { type: 'blackout', on: true }, 1000);
+  apply(r, { type: 'blackout', on: false }, 2000);
+  assert.deepEqual(r.blackoutNote, { at: 2000, by: 'button', text: '' }, 'the button says so');
+  apply(r, { type: 'blackout', on: true }, 3000);
+  assert.equal(r.blackoutNote, null, 'a fresh blackout clears the old note');
+  apply(r, { type: 'message', text: 'Volvemos en 5', visible: true }, 4000);
+  assert.deepEqual(r.blackoutNote, { at: 4000, by: 'message', text: 'Volvemos en 5' }, 'a message says so, with its text');
+  apply(r, { type: 'blackout', on: true }, 5000);
+  apply(r, { type: 'ask', text: 'Habra slides?', name: 'Ana' }, 5000);
+  apply(r, { type: 'questionStatus', id: r.questions.at(-1).id, status: 'shown' }, 6000);
+  assert.deepEqual(r.blackoutNote, { at: 6000, by: 'question', text: 'Habra slides?' }, 'a moderator question says so, with the question');
+  apply(r, { type: 'message', text: 'Otra cosa', visible: true }, 7000);
+  assert.deepEqual(r.blackoutNote, { at: 6000, by: 'question', text: 'Habra slides?' }, 'a message with no blackout running does not rewrite the note');
+});
+
 test('setStyle validates and is part of the public room', () => {
   const r = newRoom(); apply(r, { type: 'setStyle', theme: 'green', size: 30, font: 'mono', title: false });
   assert.deepEqual(r.style, { theme: 'green', size: 30, font: 'mono', title: false });

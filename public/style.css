@@ -121,5 +121,6 @@ textarea{width:100%;padding:10px;font:inherit;background:#232731;color:#eee;bord
 .bclock{color:#4b5162;font-variant-numeric:tabular-nums}
 button.bo.on{background:#3a1d22;border-color:#7d2f3a;color:#ffb3bd}
 .bo-hint{color:#ffb3bd;margin:0 0 6px}
+.boend{font-size:.85em;color:#ffb3bd;text-align:center;margin:4px 0 0}
 .screens{font-size:.85em;color:#9aa1ad;text-align:center;margin:8px 0 2px}
 .screens.on{color:#5fd38d}
