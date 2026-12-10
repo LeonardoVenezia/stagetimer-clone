@@ -147,6 +147,11 @@ function render() {
         ${[['output', 'stageScreen'], ['agenda', 'agenda'], ['ask', 'askT']].map(([v, k]) => `<div class="row pwrow" data-v="${v}"><b>${t(k)}</b><span class="hint">${(room.locked || []).includes(v) ? '🔒 ' + t('pwProtd') : t('pwOpen')}</span>
           <input type="password" autocomplete="new-password" placeholder="${t('pwNew')}" aria-label="${t('pwNew')} (${t(k)})"><button data-pw="set">${t('pwSet')}</button>${(room.locked || []).includes(v) ? `<button data-pw="del">${t('pwDel')}</button>` : ''}</div>`).join('')}
         <div class="row"><button data-pw="reset">${t('pwReset')}</button></div><p class="hint">${t('pwResetH')}</p></details>
+      <details class="card" data-k="api"><summary><b>${t('apiT')}</b> <span class="hint">${t('apiS')}</span></summary>
+        <p class="hint">${t('apiHelp')}</p>
+        <div class="share"><div><b>${t('readKey')}</b><div class="hint">${t('readKeyD')}</div><input readonly value="${esc(room.readKey || '')}" onfocus="this.select()"></div><div class="sbtns"><button data-copy="${esc(room.readKey || '')}">${t('copy')}</button></div></div>
+        <div class="row"><button data-pw="rotateKey">${t('rotateKey')}</button><a class="btn" href="/docs/api" target="_blank" rel="noopener">${t('apiDocs')}</a></div>
+        <p class="hint">${t('apiCtl')}</p></details>
       <details class="card" data-k="guide"><summary><b>${t('howT')}</b> <span class="hint">${t('howS')}</span></summary>
         <ol><li>${t('how1')}</li>
         <li>${t('how2')}</li>
@@ -262,7 +267,7 @@ function bindControls() {
   $('#lk-size').oninput = e => { $('#lk-sv').textContent = e.target.value; }; $('#lk-size').onchange = e => act({ type: 'setStyle', size: +e.target.value });
   $('#lk-title').onchange = e => act({ type: 'setStyle', title: e.target.checked });
   app.querySelectorAll('[data-pw]').forEach(b => b.onclick = async () => { const row = b.closest('[data-v]'), v = row?.dataset.v, k = b.dataset.pw;
-    let action; if (k === 'reset') { if (!confirm(t('pwResetAsk'))) return; action = { type: 'resetViewers' }; }
+    let action; if (k === 'rotateKey') { if (!confirm(t('rotateAsk'))) return; action = { type: 'rotateReadKey' }; } else if (k === 'reset') { if (!confirm(t('pwResetAsk'))) return; action = { type: 'resetViewers' }; }
     else if (k === 'del') action = { type: 'setViewPassword', view: v, password: '' };
     else { const pw = row.querySelector('input').value; if (pw.length < 4) { alert(t('pwShort')); return; } action = { type: 'setViewPassword', view: v, password: pw }; }
     const r = await act(action); if (!r.ok) alert((await r.json().catch(() => ({}))).error || 'Error'); });

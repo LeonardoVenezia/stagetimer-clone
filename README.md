@@ -75,3 +75,7 @@ Control panel, "Passwords": set a password per screen (stage screen, agenda, aud
 - Without a password the agenda is also reduced: it shows the talk list and which talk is current, but not the countdown timing. Control, operator and moderator links keep using the secret key.
 - A protected room's public read API (`/api/v1/rooms/<id>`) needs a view cookie or the key.
 - Cookies are signed with a secret in `<DATA_FILE>.secret` (created automatically). If that file is lost, protected screens ask for the password again.
+
+## API
+
+Full reference with copy-and-run examples: [docs/API.md](docs/API.md) (also served at `/docs/api`). Two keys per room: a **read key** (read the room and current timer only) and the **control key** (everything). Docker: the image now includes `accounts.js` and `docs/`.

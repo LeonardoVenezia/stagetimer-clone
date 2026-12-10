@@ -46,6 +46,7 @@ const D = {
     pwT: 'Passwords', pwOn: 'some screens are protected', pwOff: 'all screens open', pwHelp: 'Protect each screen on its own. For example: password on the stage screen, agenda open for the audience. Screens that are already open keep working.',
     pwProtd: 'protected', pwOpen: 'open', pwNew: 'New password', pwSet: 'Set', pwDel: 'Remove', pwShort: 'Use at least 4 characters.', pwReset: 'Ask for the password again on every device', pwResetH: 'Devices that already entered the password (or opened an unprotected screen) stay in. This signs all of them out.', pwResetAsk: 'Every open screen will ask for the password again, including a stage screen in the middle of a talk. Continue?',
     pwProt: 'This page is protected', pwProtD: 'Enter the password the organizers gave you.', pwGo: 'Open', pwBad: 'Wrong password',
+    apiT: 'API', apiS: 'Control the timer from scripts, Companion or vMix', apiHelp: 'Two keys: the read key can only read the room, the control key (in your control link) can do everything.', readKey: 'Read key', readKeyD: 'Can read the room and current timer. Cannot start, stop or change anything.', rotateKey: 'Rotate read key', rotateAsk: 'The current read key will stop working. Continue?', apiDocs: 'API documentation', apiCtl: 'The control key is the key= in your control link. Keep it private.',
     newTalk: 'New talk', language: 'Language'
   },
   es: {
@@ -92,6 +93,7 @@ const D = {
     pwT: 'Contraseñas', pwOn: 'hay pantallas protegidas', pwOff: 'todas las pantallas abiertas', pwHelp: 'Protegé cada pantalla por separado. Por ejemplo: contraseña en la pantalla del escenario y la agenda abierta para el público. Las pantallas que ya están abiertas siguen funcionando.',
     pwProtd: 'protegida', pwOpen: 'abierta', pwNew: 'Nueva contraseña', pwSet: 'Poner', pwDel: 'Quitar', pwShort: 'Usá al menos 4 caracteres.', pwReset: 'Pedir la contraseña de nuevo en todos los dispositivos', pwResetH: 'Los dispositivos que ya ingresaron la contraseña (o abrieron una pantalla sin protección) siguen adentro. Esto los saca a todos.', pwResetAsk: 'Todas las pantallas abiertas van a pedir la contraseña de nuevo, incluso un escenario en medio de una charla. ¿Continuar?',
     pwProt: 'Esta página está protegida', pwProtD: 'Ingresá la contraseña que te dieron los organizadores.', pwGo: 'Abrir', pwBad: 'Contraseña incorrecta',
+    apiT: 'API', apiS: 'Controlá el timer desde scripts, Companion o vMix', apiHelp: 'Dos claves: la clave de lectura solo puede leer la sala, la clave de control (la del link de control) puede todo.', readKey: 'Clave de lectura', readKeyD: 'Puede leer la sala y el timer actual. No puede iniciar, parar ni cambiar nada.', rotateKey: 'Cambiar clave de lectura', rotateAsk: 'La clave de lectura actual dejará de funcionar. ¿Continuar?', apiDocs: 'Documentación de la API', apiCtl: 'La clave de control es el key= de tu link de control. Mantenela privada.',
     newTalk: 'Nueva charla', language: 'Idioma'
   }
 };
