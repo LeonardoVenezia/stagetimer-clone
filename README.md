@@ -8,27 +8,27 @@ Timedstage: an independent, from-scratch remote-controlled event countdown timer
 
 Create a room on the home page. You get a private control link (with key) and public output/agenda links.
 
-## What works (MVP)
-- Landing page and a guided control panel (share links with Copy buttons, plain-language labels, mm:ss time entry, quick messages)
-- Rooms with a private control key; public `/output` (fullscreen timer + message) and `/agenda` views
-- Rundown of timers: countdown, count-up, time of day; reorder, edit, delete
-- Start / pause / reset / next / prev, +/-1 min adjust
-- Wrap-up colors (yellow/red) and overtime flashing
-- Output options via query string: `?theme=light|green&title=0&size=10-100` (green for chroma key)
-- Keyboard shortcuts on the control page (Space, N, P, R, arrows)
-- Time-of-day timers (mode `clock`) show the local clock on the output
-- Messages to the stage (color, flash) shown on output
-- Linked timers (auto-start next at exact end) and output-screen beeps (red zone, overtime)
-- Scheduled start (⏰ per timer) and read-only JSON state at GET /api/v1/rooms/:id
-- Realtime via Server-Sent Events; clocks synced to server time
-- State persisted to `data.json` (atomic writes, flushed on SIGTERM/SIGINT; set `DATA_FILE`, `PORT`)
+## What works
+- Landing page, accounts (`/login`, `/dashboard` with duplicate and delete) and a guided control panel
+- Rooms with four keys: control, operator, moderator and read (see "Keys per role")
+- Rundown: countdown, count-up, time of day; reorder, edit, delete, sections, CSV import/export
+- Start / pause / reset / next / prev / ±1 min, planned start time, scheduled start per talk, linked talks
+- **Timing readout** (control panel and operator screen): time of day, Over/Under against the plan, planned end, estimated finish, and a room progress bar with the time left. Click the over/under to accept a delay: it goes back to zero and the planned times move with it.
+- Wrap-up colours (yellow/red), overtime flashing, beeps on the stage screen
+- Messages to the stage (colour, flash, quick messages) and audience questions with a moderator screen
+- Per-screen passwords (stage, agenda, questions), stored as scrypt hashes, plus "ask for the password again on every device"
+- Stage screen look: theme, font, digit size, title; options in the link still override
+- Realtime via Server-Sent Events with clocks synced to server time; state in `data.json` (atomic writes, flushed on SIGTERM/SIGINT; set `DATA_FILE`, `PORT`)
+- English and Spanish UI
 
 ## Not yet
-Accounts, REST API with tokens, Companion/OBS/Stream Deck integrations, desktop app/NDI, per-view customization, multi-instance scaling (state is in memory + one JSON file).
+- Paddle billing and plan limits (a proposal, not code)
+- Password reset and email verification (both need an email service)
+- Multi-day shows, notes per talk, named connections, hiding the logo, per-view layouts, a Companion module (the API works from Companion today)
+- Hosting with persistence: the free Render demo forgets rooms when it sleeps (see Known debt)
 
 ## API
-- `GET /api/v1/rooms/:id` read-only state (no auth)
-- `POST /api/v1/rooms/:id/actions` with header `Authorization: Bearer <control key>` and a JSON action, e.g. `{"type":"start"}`, `{"type":"next"}`, `{"type":"adjust","seconds":60}`, `{"type":"message","text":"Wrap up","color":"red","flash":true,"visible":true}`. Types: rename, addTimer, updateTimer, deleteTimer, move, start, pause, reset, next, prev, adjust, schedule, message, hideMessage.
+Full reference with copy-and-run examples: [docs/API.md](docs/API.md) (also served at `/docs/api`). Four keys per room, and every action says which keys may send it.
 
 ## License
 [PolyForm Noncommercial 1.0.0](LICENSE): free for noncommercial use; commercial use needs the author's permission. Source-available, not OSI open source.

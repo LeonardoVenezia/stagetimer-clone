@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { newRoom, newTimer, apply, display, fmt } from '../engine.js';
+import { newRoom, newTimer, apply, display, fmt, runInfo } from '../engine.js';
 
 const mk = () => { const r = newRoom('t'); apply(r, { type: 'addTimer', timer: { title: 'A', duration: 100 } }, 0); apply(r, { type: 'addTimer', timer: { title: 'B', duration: 50 } }, 0); return r; };
 
@@ -114,4 +114,43 @@ test('setStyle validates and is part of the public room', () => {
   const r = newRoom(); apply(r, { type: 'setStyle', theme: 'green', size: 30, font: 'mono', title: false });
   assert.deepEqual(r.style, { theme: 'green', size: 30, font: 'mono', title: false });
   for (const bad of [{ theme: 'pink' }, { size: 5 }, { size: 99 }, { font: 'comic' }]) assert.throws(() => apply(r, { type: 'setStyle', ...bad }));
+});
+
+test('runInfo: over/under, progress, time left and the delay fix', () => {
+  const t0 = Date.UTC(2026, 11, 10, 12, 0, 0);
+  const room = newRoom('Gala');
+  room.timers.push(newTimer({ title: 'A', duration: 300 }), newTimer({ title: 'B', duration: 600 }));
+  // nothing started yet: no over/under, nothing done, everything left
+  let i = runInfo(room, t0);
+  assert.equal(i.overMs, null); assert.equal(i.progress, 0); assert.equal(i.leftMs, 900000); assert.equal(i.endsAt, null); assert.equal(i.estimated, null);
+  // started on time: the projection lands exactly on the planned end of the talk
+  apply(room, { type: 'start' }, t0);
+  i = runInfo(room, t0 + 60000);
+  assert.ok(Math.abs(i.overMs) < 1000, 'on time, over/under is zero: ' + i.overMs);
+  assert.ok(Math.abs(i.progress - 60000 / 900000) < 1e-9, 'a minute of fifteen is one fifteenth');
+  assert.equal(i.leftMs, 840000);
+  // without a planned start it tracks real deviations: a minute paused is a minute over
+  const dev = newRoom('Dev'); dev.timers.push(newTimer({ title: 'A', duration: 300 }));
+  apply(dev, { type: 'start' }, t0); apply(dev, { type: 'pause' }, t0 + 60000);
+  const di = runInfo(dev, t0 + 120000);
+  assert.ok(Math.abs(di.overMs - 60000) < 1000, 'a minute paused is a minute over: ' + di.overMs);
+  // accepting the delay puts the over/under back to zero
+  apply(dev, { type: 'fixDelay' }, t0 + 120000);
+  assert.ok(Math.abs(runInfo(dev, t0 + 120000).overMs) < 1000, 'fixed');
+  // with a planned start, the delay moves the plan and the estimated finish follows it
+  const planned = newRoom('Planned'); planned.startAt = '09:00';
+  planned.timers.push(newTimer({ title: 'A', duration: 300 }), newTimer({ title: 'B', duration: 600 }));
+  const at = new Date(2026, 11, 10, 9, 10, 0).getTime(); // the talk starts ten minutes late
+  apply(planned, { type: 'start' }, at);
+  const pi = runInfo(planned, at);
+  assert.equal(pi.endsAt, '09:15'); assert.equal(pi.estimated, '09:25');
+  assert.ok(pi.overMs > 599000 && pi.overMs < 601000);
+  apply(planned, { type: 'fixDelay' }, at);
+  const after = runInfo(planned, at);
+  assert.ok(Math.abs(after.overMs) < 1000);
+  assert.equal(after.endsAt, '09:25', 'the plan moved with the accepted delay');
+  assert.equal(after.estimated, '09:25');
+  assert.equal(plan(planned).rows[0].start, '09:10', 'the agenda shows the accepted times too');
+  // the operator can fix a delay; the read key cannot
+  assert.equal(runInfo(newRoom(), t0).progress, 0);
 });

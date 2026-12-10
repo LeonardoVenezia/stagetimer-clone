@@ -56,7 +56,7 @@ const roleForKey = (room, k) => !k ? null
 function stateFor(room, view, role = 'control') {
   const full = publicRoom(room);
   if (view === 'control') return { ...full, role, locked: Object.keys(room.passwords || {}), readKey: room.readKey, operatorKey: room.operatorKey, moderatorKey: room.moderatorKey };
-  if (view === 'full') return { ...full, role, locked: Object.keys(room.passwords || {}) };
+  if (view === 'full' || view === 'operator') return { ...full, role, locked: Object.keys(room.passwords || {}) }; // the operator screen needs the talks and the run
   if (view === 'moderator') return { id: full.id, name: full.name, role };
   if (view === 'output') return { ...full, role };
   if (view === 'agenda') return { ...full, role, run: { ...full.run, startedAt: 0, elapsedBase: 0 }, schedule: null };

@@ -83,6 +83,7 @@ curl -s -X POST -H "Authorization: Bearer $CTL" -d '{"type":"message","text":"2 
 | `reset` | | Restart the current talk from the beginning, paused. | control, operator |
 | `next`, `prev` | | Go to the next or previous talk (section headings are skipped) and run it. | control, operator |
 | `adjust` | `seconds` (number, may be negative) | Add or remove time on the current talk. | control, operator |
+| `fixDelay` | | Accept the delay: over/under goes back to zero and the planned times move by the same amount. | control, operator |
 | `message` | `text`, `color`, `flash`, `visible` | Show a message on the stage screen. | control |
 | `hideMessage` | | Hide the message. | control |
 | `addTimer` | `timer`: `{title, speaker, duration (seconds), mode, linked}` | Add a talk at the end. | control |

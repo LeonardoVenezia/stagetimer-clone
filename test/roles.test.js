@@ -44,6 +44,9 @@ test('role keys: operator runs the show, moderator handles questions, neither re
     // each key opens only its own screen
     const view = (v, k) => fetch(`${B}/api/v1/rooms/${id}?view=${v}&key=${k}`);
     for (const [v, k, want] of [['control', OP, 403], ['control', MOD, 403], ['operator', OP, 200], ['operator', MOD, 403], ['moderator', MOD, 200], ['moderator', OP, 403], ['full', MOD, 403], ['control', CTL, 200], ['moderator', CTL, 200]]) assert.equal((await view(v, k)).status, want, `${v} with ${k === CTL ? 'control' : k === OP ? 'operator' : 'moderator'} key`);
+    const opScreen = (await (await view('operator', OP)).json()).room;
+    assert.ok(opScreen.timers.length && opScreen.run, 'the operator screen gets the talks and the run, not a stripped state');
+    assert.ok(!JSON.stringify(opScreen).includes(CTL), 'and still no keys');
     const mod = (await (await view('moderator', MOD)).json()).room;
     assert.deepEqual(Object.keys(mod).sort(), ['id', 'name', 'role'], 'the moderator gets the name and nothing else');
     // the live stream follows the same rule

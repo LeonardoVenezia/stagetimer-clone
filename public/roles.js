@@ -8,7 +8,7 @@ export const KEY_FIELD = { control: 'key', operator: 'operatorKey', moderator: '
 export const ROLE_HOME = { control: 'control', operator: 'full', moderator: 'moderator', read: 'full' };
 // Every action a room accepts. Kept here so the matrix can be checked role by role.
 export const ACTIONS = [
-  'start', 'pause', 'reset', 'next', 'prev', 'adjust',
+  'start', 'pause', 'reset', 'next', 'prev', 'adjust', 'fixDelay',
   'message', 'hideMessage',
   'addTimer', 'updateTimer', 'deleteTimer', 'move', 'addHeading', 'importTimers',
   'rename', 'setStart', 'schedule', 'setStyle',
@@ -18,7 +18,7 @@ export const ACTIONS = [
 // Actions each role may send. The control key may send every action.
 export const ROLE_ACTIONS = {
   control: '*',
-  operator: ['start', 'pause', 'reset', 'next', 'prev', 'adjust'],
+  operator: ['start', 'pause', 'reset', 'next', 'prev', 'adjust', 'fixDelay'],
   moderator: ['questionStatus'],
   read: [],
 };

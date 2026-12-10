@@ -72,6 +72,7 @@ export function apply(room, a, now = Date.now()) {
       const tid = a.id || run.timerId || room.timers.find(t => !t.heading)?.id; if (!tid || room.timers.find(t => t.id === tid)?.heading) break;
       if (tid !== run.timerId) Object.assign(run, { timerId: tid, elapsedBase: 0 });
       if (!run.running) { run.running = true; run.startedAt = now; }
+      if (!run.anchorAt) run.anchorAt = now; // where the rundown started, for over/under
       break;
     }
     case 'pause': if (run.running) { run.elapsedBase += now - run.startedAt; run.running = false; } break;
@@ -80,7 +81,9 @@ export function apply(room, a, now = Date.now()) {
       const step = a.type === 'next' ? 1 : -1; let j = idx() + step;
       while (room.timers[j]?.heading) j += step;
       const t = room.timers[j]; if (!t) break;
-      Object.assign(run, { timerId: t.id, running: true, startedAt: now, elapsedBase: 0 }); break;
+      Object.assign(run, { timerId: t.id, running: true, startedAt: now, elapsedBase: 0 });
+      if (!run.anchorAt) run.anchorAt = now;
+      break;
     }
     case 'adjust': { // add/subtract seconds of remaining time (countdown): shifts elapsed
       const d = Math.round(+a.seconds || 0) * 1000;
@@ -100,6 +103,14 @@ export function apply(room, a, now = Date.now()) {
       const text = String(a.text || '').trim().slice(0, 280); if (!text) throw new Error('empty question');
       room.questions ||= []; if (room.questions.length >= 300) throw new Error('too many questions');
       room.questions.push({ id: id(3), text, name: String(a.name || '').trim().slice(0, 60), at: now, status: 'pending' }); break;
+    }
+    case 'fixDelay': { // accept the delay: over/under goes back to zero and the plan moves by the same amount
+      const info = runInfo(room, now);
+      if (info.overMs != null && Math.abs(info.overMs) >= 1000) {
+        if (room.startAt) room.startShiftMs = (room.startShiftMs || 0) + info.overMs;
+        else run.anchorAt = (run.anchorAt || now) + info.overMs;
+      }
+      break;
     }
     case 'questionStatus': {
       const q = (room.questions || []).find(x => x.id === a.id); if (!q) throw new Error('no such question');
@@ -138,11 +149,48 @@ export function apply(room, a, now = Date.now()) {
 export function plan(room) {
   const [h, m] = (room.startAt || '').split(':').map(Number), has = room.startAt != null;
   const f = s => { const x = ((s % 86400) + 86400) % 86400; return `${String(Math.floor(x / 3600)).padStart(2, '0')}:${String(Math.floor((x % 3600) / 60)).padStart(2, '0')}`; };
-  let c = has ? h * 3600 + m * 60 : 0, total = 0;
+  let c = has ? h * 3600 + m * 60 + Math.round((room.startShiftMs || 0) / 1000) : 0, total = 0;
   const rows = room.timers.map(t => { const r = { id: t.id, start: has ? f(c) : null, end: has ? f(c + t.duration) : null }; c += t.duration; total += t.duration; return r; });
   return { total, end: has ? f(c) : null, rows };
 }
-export const publicRoom = r => ({ style: r.style || {}, startAt: r.startAt || null, schedule: r.schedule || null, id: r.id, name: r.name, timers: r.timers, run: r.run, message: r.message, version: r.version });
+// The wall clock the rundown is planned from: the planned start plus any delay the crew accepted,
+// or, without a planned start, the moment the run began.
+export function runAnchor(room, now = Date.now()) {
+  if (room.startAt) { const [h, m] = room.startAt.split(':').map(Number); const d = new Date(now); d.setHours(h, m, 0, 0); return d.getTime() + (room.startShiftMs || 0); }
+  return room.run.anchorAt || 0;
+}
+
+// Where the run stands at `now`: over/under against the plan, how much of the room is done, what is left.
+// over/under is negative when the run is ahead of the plan (under) and positive when it is behind (over).
+export function runInfo(room, now = Date.now()) {
+  const talks = room.timers.filter(t => !t.heading);
+  const totalMs = talks.reduce((s, t) => s + t.duration * 1000, 0);
+  const i = talks.findIndex(t => t.id === room.run.timerId);
+  const d = display(room, now);
+  const dur = i >= 0 ? talks[i].duration * 1000 : 0;
+  const before = i > 0 ? talks.slice(0, i).reduce((s, t) => s + t.duration * 1000, 0) : 0;
+  const timed = !!d.timer && d.timer.mode !== 'clock';
+  const inTalk = !timed ? 0 : d.timer.mode === 'countup' ? Math.max(0, Math.min(dur, d.remainingMs)) : Math.max(0, Math.min(dur, dur - d.remainingMs));
+  const doneMs = before + inTalk;
+  const anchor = runAnchor(room, now);
+  const plannedEnd = i >= 0 && anchor ? anchor + before + dur : 0;
+  const left = !timed ? 0 : Math.max(0, d.timer.mode === 'countup' ? dur - d.remainingMs : d.remainingMs);
+  const overMs = plannedEnd ? now + left - plannedEnd : null;
+  const p = plan(room);
+  let estimated = p.end;
+  if (p.end && overMs != null) { // planned finish plus how far behind the run is
+    const [h, m] = p.end.split(':').map(Number);
+    const mm = (((h * 60 + m + Math.round(overMs / 60000)) % 1440) + 1440) % 1440;
+    estimated = `${String(Math.floor(mm / 60)).padStart(2, '0')}:${String(mm % 60).padStart(2, '0')}`;
+  }
+  return {
+    totalMs, doneMs, leftMs: Math.max(0, totalMs - doneMs), progress: totalMs ? Math.min(1, Math.max(0, doneMs / totalMs)) : 0,
+    talkIndex: i, anchorAt: anchor, overMs, endsAt: p.end, estimated,
+    running: !!room.run.running, phase: d.phase, remainingMs: d.remainingMs,
+  };
+}
+
+export const publicRoom = r => ({ style: r.style || {}, startAt: r.startAt || null, startShiftMs: r.startShiftMs || 0, schedule: r.schedule || null, id: r.id, name: r.name, timers: r.timers, run: r.run, message: r.message, version: r.version });
 
 // Linked timers: when a running countdown reaches zero and it is `linked`,
 // start the next timer at the exact moment the previous one ended (no drift).

@@ -1,4 +1,4 @@
-import { display, fmt, parseDuration, plan, toCsv, parseCsv } from '/engine.js';
+import { display, fmt, parseDuration, plan, toCsv, parseCsv, runInfo } from '/engine.js';
 import { LANGS, lang, initLang, setLang, t } from '/i18n.js';
 import { ROLES, KEY_FIELD } from '/roles.js';
 const $ = s => document.querySelector(s), app = $('#app');
@@ -17,6 +17,10 @@ const now = () => Date.now() + offset;
 const act = action => fetch(`/api/rooms/${parts[1]}/action`, { method: 'POST', body: JSON.stringify({ key, action }) });
 // Panel text for the key of each role (roles.js decides which roles there are).
 const KEY_TEXT = { operator: ['opKey', 'opKeyD'], moderator: ['modKey', 'modKeyD'], read: ['readKey', 'readKeyD'] };
+// Timing readout (time of day, over/under, planned and estimated finish) and the room progress bar.
+const readoutHtml = () => `<div class="readout"><span class="tod" id="tod">--:--</span><button id="ou" class="ou" title="${t('fixDelayH')}">—</button><span>${t('endsAt')} <b id="ends">—</b></span><span>${t('estT')} <b id="est">—</b></span></div>`;
+const progHtml = () => `<div class="prog"><div id="pg" class="bar" style="width:0%"></div></div><div class="left" id="left"></div>`;
+const bindOU = () => { const b = $('#ou'); if (b) b.onclick = () => { if (confirm(t('fixDelayAsk'))) act({ type: 'fixDelay' }); }; };
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const types = () => ({ countdown: t('tCountdown'), countup: t('tCountup'), clock: t('tClock') });
 
@@ -110,11 +114,11 @@ function render() {
     if (!key) { app.innerHTML = `<main><h1>${t('notCtl')}</h1><p>${t('notCtlD')}</p></main>`; return; }
     const cur = room.run.timerId;
     app.innerHTML = `<header class="top"><b>Timedstage</b><span>${t('opT')}</span>${langSel()}</header><main class="op">
-      <div id="status" class="status"></div><div id="big" class="big sm"></div>
+      <div id="status" class="status"></div>${readoutHtml()}<div id="big" class="big sm"></div>
       <div class="opbtns">${room.run.running ? `<button data-a="pause" class="primary">${t('pause')}</button>` : `<button data-a="start" class="primary">${t('start')}</button>`}<button data-a="next">${t('next')}</button></div>
-      <div class="opbtns small"><button data-a="prev">${t('prev')}</button><button data-a="adj" data-s="-60">${t('minus1')}</button><button data-a="adj" data-s="60">${t('plus1')}</button></div>
+      <div class="opbtns small"><button data-a="prev">${t('prev')}</button><button data-a="adj" data-s="-60">${t('minus1')}</button><button data-a="adj" data-s="60">${t('plus1')}</button></div>${progHtml()}
       <ol class="agenda">${room.timers.map(x => x.heading ? `<li class="hd"><b>${esc(x.title)}</b></li>` : `<li class="${x.id === cur ? 'cur' : ''}" data-id="${x.id}"><div><b>${esc(x.title)}</b>${x.speaker ? ` <span class="sp">${esc(x.speaker)}</span>` : ''}</div><div class="row"><span class="dur">${durText(x.duration)}</span><button data-a="startid" aria-label="${t('runTalk')}">▶</button></div></li>`).join('')}</ol></main>`;
-    bindLang();
+    bindLang(); bindOU();
     app.querySelectorAll('[data-a]').forEach(b => b.onclick = () => { const k = b.dataset.a, id = b.closest('[data-id]')?.dataset.id;
       act(k === 'adj' ? { type: 'adjust', seconds: +b.dataset.s } : k === 'startid' ? { type: 'start', id } : { type: k }); });
   } else if (view === 'agenda') {
@@ -166,6 +170,7 @@ function render() {
         <li>${t('how4')}</li></ol></details>
 
       <section class="nowbox"><div id="status" class="status"></div>
+        ${readoutHtml()}
         <div id="big" class="big sm"></div>
         <div class="row ctl">
           ${running ? `<button data-a="pause" class="primary">${t('pause')}</button>` : `<button data-a="start" class="primary">${t('start')}</button>`}
@@ -174,6 +179,7 @@ function render() {
             <button data-a="prev">${t('prev')}</button><button data-a="reset">${t('reset')}</button>
             <button data-a="adj" data-s="60">${t('plus1')}</button><button data-a="adj" data-s="-60">${t('minus1')}</button></div></details>
         </div>
+        ${progHtml()}
       </section>
 
       <section><h2>${t('schedule')}</h2>
@@ -208,7 +214,7 @@ function render() {
       <p class="foot">${t('keys')} ${t('demoNote')}</p></main>`;
     app.querySelectorAll('details[data-k]').forEach(d => { if (open.has(d.dataset.k)) d.open = true; });
     $('#mc').value = room.message.color;
-    bindControls(); bindLang();
+    bindControls(); bindLang(); bindOU();
   }
   tick();
 }
@@ -256,6 +262,16 @@ function tick() {
   big.textContent = timerText(d); big.className = 'big ' + (parts[2] === 'output' ? '' : 'sm ') + (d.phase || '');
   if (parts[2] === 'output') { const o = opt(); document.body.className = o.theme; big.style.fontSize = (d.phase === 'clock' || big.textContent.length > 5 ? o.size * 0.62 : o.size) + 'vw'; }
   const ttl = $('#ttl'); if (ttl) ttl.textContent = d.timer ? `${d.timer.title}${d.timer.speaker ? ' · ' + d.timer.speaker : ''}` : '';
+  const info = runInfo(room, now());
+  const tod = $('#tod'); if (tod) tod.textContent = new Date(now()).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const ou = $('#ou');
+  if (ou) { const o = info.overMs;
+    ou.textContent = o == null ? '—' : `${o > 999 ? t('overT') : o < -999 ? t('underT') : t('onTimeT')}${Math.abs(o) > 999 ? ' ' + fmt(Math.abs(o)) : ''}`;
+    ou.className = 'ou ' + (o == null ? '' : o > 999 ? 'over' : o < -999 ? 'under' : 'ok'); }
+  const ends = $('#ends'); if (ends) ends.textContent = info.endsAt || '—';
+  const est = $('#est'); if (est) est.textContent = info.estimated || '—';
+  const pg = $('#pg'); if (pg) { pg.style.width = (info.progress * 100).toFixed(1) + '%'; pg.style.minWidth = info.progress > 0 ? '4px' : '0'; }
+  const lf = $('#left'); if (lf) lf.textContent = info.totalMs ? `${fmt(info.leftMs)} ${t('leftT')}` : '';
   const s = $('#status'); if (s) s.innerHTML = !d.timer ? t('idle') :
     `${d.running ? `<span class="dot on"></span> ${t('running')}` : `<span class="dot"></span> ${t('paused')}`}: <b>${esc(d.timer.title)}</b>${d.timer.speaker ? ' · ' + esc(d.timer.speaker) : ''}` + (d.phase === 'overtime' ? ` <em class="now">${t('over')}</em>` : '');
 }
