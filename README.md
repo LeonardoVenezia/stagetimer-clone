@@ -35,7 +35,9 @@ Accounts, REST API with tokens, Companion/OBS/Stream Deck integrations, desktop 
 
 ## Docker
     docker build -t timedstage . && docker run -p 3000:3000 -v st-data:/data timedstage
-Health check at `/healthz`. Mount `/data` to keep rooms across restarts. (Dockerfile not built here: no Docker in the dev sandbox.)
+Health check at `/healthz`. Mount `/data` to keep rooms across restarts.
+
+No Docker in the dev sandbox, so `test/dockerfile.test.js` checks the image the cheap way: it walks every local import from `server.js`, lists the files the server reads at runtime (`docs/API.md`, `public/`), and fails if any of them is missing from the `COPY` lines. It then copies exactly the files the Dockerfile lists into an empty directory, starts the server there and fetches the pages, so a missing file breaks the test instead of the deploy. That is how the missing `accounts.js` was caught.
 
 ## Languages
 
