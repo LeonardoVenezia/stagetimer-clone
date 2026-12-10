@@ -98,3 +98,4 @@ body{overflow-x:hidden}
 .auth{max-width:380px;margin:30px auto}.auth form{display:flex;flex-direction:column;gap:14px}.auth label{display:flex;flex-direction:column;gap:5px;color:#8b93a1;font-size:.9em}.auth input{padding:10px}.err{color:#ff7b7b;min-height:1.2em;margin:0}
 .dh{justify-content:space-between;align-items:center}.evs{display:flex;flex-direction:column;gap:10px}.ev{display:flex;justify-content:space-between;align-items:center;gap:12px;background:#161922;border:1px solid #23262d;border-radius:12px;padding:14px 16px}.empty{color:#8b93a1;padding:30px 0}
 a.btn{display:inline-block;text-decoration:none}
+textarea{width:100%;padding:10px;font:inherit;background:#232731;color:#eee;border:1px solid #3a4050;border-radius:8px}.ok{color:#5fd38d;min-height:1.2em;margin:0}.q-dismissed{opacity:.5}.q-shown{border-color:#2f7d4f}

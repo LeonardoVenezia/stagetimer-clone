@@ -96,6 +96,18 @@ export function apply(room, a, now = Date.now()) {
       const at = Math.round(+a.at); if (!Number.isFinite(at)) throw new Error('bad time');
       room.schedule = { id: a.id, at }; break;
     }
+    case 'ask': { // audience question (called by the server without the control key)
+      const text = String(a.text || '').trim().slice(0, 280); if (!text) throw new Error('empty question');
+      room.questions ||= []; if (room.questions.length >= 300) throw new Error('too many questions');
+      room.questions.push({ id: id(3), text, name: String(a.name || '').trim().slice(0, 60), at: now, status: 'pending' }); break;
+    }
+    case 'questionStatus': {
+      const q = (room.questions || []).find(x => x.id === a.id); if (!q) throw new Error('no such question');
+      if (!['pending', 'shown', 'dismissed'].includes(a.status)) throw new Error('bad status'); q.status = a.status;
+      if (a.status === 'shown') room.message = { text: q.text, color: 'white', flash: false, visible: true };
+      break;
+    }
+    case 'clearQuestions': room.questions = (room.questions || []).filter(q => q.status === 'pending'); break;
     case 'addHeading': room.timers.push(newTimer({ title: String(a.title || 'Section').slice(0, 120), heading: true })); break;
     case 'importTimers': { // append many talks at once (CSV import)
       if (!Array.isArray(a.timers)) throw new Error('bad timers');

@@ -38,6 +38,9 @@ const D = {
     logIn: 'Log in', signUp: 'Create account', logOut: 'Log out', email: 'Email', password: 'Password', pwHint: 'At least 8 characters.', noAccount: 'No account yet?', haveAccount: 'Already have an account?',
     err_bad: 'Wrong email or password', err_exists: 'That email already has an account', err_email: 'Enter a valid email', err_password: 'The password needs at least 8 characters', err_rate: 'Too many attempts. Try again in a few minutes.',
     myEvents: 'My events', newEvent: '+ New event', noEvents: 'No events yet. Create your first one.', talksN: 'talks', openCtl: 'Open control panel', duplicate: 'Duplicate', delEvent: 'Delete event', delEventAsk: 'Delete this event and its links for good?',
+    askT: 'Audience questions', askD: 'Give this link or QR to the audience so they can send questions.', modT: 'Moderator (private)', modD: 'Read the questions and send the good ones to the stage screen. Keep this link private.',
+    askHint: 'Send a question to the organizers.', yourQ: 'Your question', yourName: 'Your name (optional)', sendQ: 'Send question', sentQ: 'Sent. Thank you!', err_q: 'Could not send. Check the text and try again.', err_rate2: 'Wait a few seconds before sending another.',
+    qPending: 'Waiting', qDone: 'Handled', noQ: 'No questions yet. They show up here by themselves.', qShown: 'sent to stage', qDismissed: 'dismissed', dismiss: 'Dismiss', restore: 'Back to waiting',
     newTalk: 'New talk', language: 'Language'
   },
   es: {
@@ -76,6 +79,9 @@ const D = {
     logIn: 'Iniciar sesión', signUp: 'Crear cuenta', logOut: 'Cerrar sesión', email: 'Email', password: 'Contraseña', pwHint: 'Al menos 8 caracteres.', noAccount: '¿Todavía no tenés cuenta?', haveAccount: '¿Ya tenés cuenta?',
     err_bad: 'Email o contraseña incorrectos', err_exists: 'Ese email ya tiene una cuenta', err_email: 'Ingresá un email válido', err_password: 'La contraseña necesita al menos 8 caracteres', err_rate: 'Demasiados intentos. Probá de nuevo en unos minutos.',
     myEvents: 'Mis eventos', newEvent: '+ Nuevo evento', noEvents: 'Todavía no hay eventos. Creá el primero.', talksN: 'charlas', openCtl: 'Abrir panel de control', duplicate: 'Duplicar', delEvent: 'Borrar evento', delEventAsk: '¿Borrar este evento y sus links para siempre?',
+    askT: 'Preguntas del público', askD: 'Pasá este link al público para que mande preguntas.', modT: 'Moderador (privado)', modD: 'Leé las preguntas y mandá las buenas a la pantalla del escenario. Mantené este link privado.',
+    askHint: 'Mandá una pregunta a los organizadores.', yourQ: 'Tu pregunta', yourName: 'Tu nombre (opcional)', sendQ: 'Enviar pregunta', sentQ: '¡Enviada, gracias!', err_q: 'No se pudo enviar. Revisá el texto e intentá de nuevo.', err_rate2: 'Esperá unos segundos antes de mandar otra.',
+    qPending: 'En espera', qDone: 'Atendidas', noQ: 'Todavía no hay preguntas. Aparecen acá solas.', qShown: 'enviada al escenario', qDismissed: 'descartada', dismiss: 'Descartar', restore: 'Volver a espera',
     newTalk: 'Nueva charla', language: 'Idioma'
   }
 };

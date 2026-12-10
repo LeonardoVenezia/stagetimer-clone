@@ -92,6 +92,7 @@ function msgHtml() {
 function render() {
   document.title = room.name + ' · Timedstage';
   const view = parts[2];
+  if (view === 'ask' || view === 'moderate') { if (!render.done) { render.done = true; (view === 'ask' ? askView : modView)(); } return; }
   if (view !== 'output' && view !== 'agenda' && editing()) { pending = true; return; }
   pending = false;
   if (view === 'output') {
@@ -115,6 +116,8 @@ function render() {
       <details class="card" data-k="share"><summary><b>${t('shareT')}</b> <span class="hint">${t('shareS')}</span></summary>
         ${link(t('stageScreen'), t('stageD'), base + '/output')}
         ${link(t('agenda'), t('agendaD'), base + '/agenda')}
+        ${link(t('askT'), t('askD'), base + '/ask')}
+        ${link(t('modT'), t('modD'), `${base}/moderate?key=${key}`, true)}
         ${link(t('ctlLink'), t('ctlD'), `${base}/control?key=${key}`, true)}
         <p class="hint">${t('opts')}: <code>?theme=light</code> or <code>?theme=green</code>, <code>&amp;title=0</code>, <code>&amp;size=30</code>.</p>
       </details>
@@ -170,6 +173,34 @@ function render() {
     bindControls(); bindLang();
   }
   tick();
+}
+function askView() {
+  document.title = t('askT') + ' · ' + room.name;
+  app.innerHTML = `<header class="top"><b>Timedstage</b>${langSel()}</header><main class="auth"><h1>${esc(room.name)}</h1><p class="hint">${t('askHint')}</p>
+    <form id="qf"><label>${t('yourQ')}<textarea name="text" maxlength="280" rows="4" required></textarea></label>
+    <label>${t('yourName')}<input name="name" maxlength="60" autocomplete="name"></label><p class="err" role="alert"></p><p class="ok"></p>
+    <button class="cta" type="submit">${t('sendQ')}</button></form></main>`;
+  bindLang();
+  $('#qf').onsubmit = async e => { e.preventDefault(); const f = e.target, err = app.querySelector('.err'), ok = app.querySelector('.ok'); err.textContent = ok.textContent = '';
+    const r = await fetch(`/api/rooms/${parts[1]}/ask`, { method: 'POST', body: JSON.stringify({ text: f.text.value, name: f.name.value }) });
+    if (r.ok) { ok.textContent = t('sentQ'); f.text.value = ''; } else err.textContent = r.status === 429 ? t('err_rate2') : t('err_q'); };
+}
+function modView() {
+  document.title = t('modT') + ' · ' + room.name;
+  const load = async () => {
+    if (editing()) return;
+    const r = await fetch(`/api/rooms/${parts[1]}/questions?key=${encodeURIComponent(key || '')}`);
+    if (!r.ok) { app.innerHTML = `<main><h1>${t('notCtl')}</h1><p>${t('notCtlD')}</p></main>`; return; }
+    const qs = (await r.json()).questions, pend = qs.filter(q => q.status === 'pending'), done = qs.filter(q => q.status !== 'pending').reverse();
+    const card = q => `<div class="ev q-${q.status}" data-id="${q.id}"><div><b>${esc(q.text)}</b><div class="hint">${q.name ? esc(q.name) + ' · ' : ''}${new Date(q.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}${q.status === 'shown' ? ' · ' + t('qShown') : q.status === 'dismissed' ? ' · ' + t('qDismissed') : ''}</div></div>
+      <div class="row">${q.status === 'pending' ? `<button data-s="shown" class="primary">${t('showStage')}</button><button data-s="dismissed">${t('dismiss')}</button>` : `<button data-s="pending">${t('restore')}</button>`}</div></div>`;
+    app.innerHTML = `<header class="top"><b>Timedstage</b><span>${t('modT')}</span>${langSel()}</header><main><h1>${esc(room.name)}</h1>
+      <h2>${t('qPending')} (${pend.length})</h2><div class="evs">${pend.map(card).join('') || `<p class="empty">${t('noQ')}</p>`}</div>
+      ${done.length ? `<h2>${t('qDone')}</h2><div class="evs">${done.map(card).join('')}</div>` : ''}</main>`;
+    bindLang();
+    app.querySelectorAll('[data-s]').forEach(b => b.onclick = async () => { await act({ type: 'questionStatus', id: b.closest('.ev').dataset.id, status: b.dataset.s }); load(); });
+  };
+  load(); setInterval(load, 3000);
 }
 let lastPhase = null;
 function beep(f, ms) { try { const c = beep.c ||= new AudioContext(); const o = c.createOscillator(); o.frequency.value = f; o.connect(c.destination); o.start(); o.stop(c.currentTime + ms / 1000); } catch {} }

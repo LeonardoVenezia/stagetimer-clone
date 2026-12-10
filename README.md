@@ -52,3 +52,7 @@ In the control panel, Schedule, "CSV import / export": download the talks as `ti
 ## Accounts and dashboard (optional)
 
 Anyone can still make a room without an account. With an account (`/login`, create one with email and password) rooms you create are saved under **My events** (`/dashboard`): open, duplicate, delete. Passwords are stored only as scrypt hashes, sessions are random tokens in an HttpOnly cookie (hashed on the server, 30 days), and login is rate limited (5 wrong tries, then 10 minutes). Accounts live in `<DATA_FILE>.users.json` next to the rooms file. Not done yet: password reset by email, email verification, an account-level plan (Pro).
+
+## Audience questions and moderator
+
+Control panel, "Share screens", has two more links. **Audience questions** (`/r/<id>/ask`) is public: anyone can send a question (280 characters, optional name, one per 5 seconds per IP). **Moderator** (`/r/<id>/moderate?key=...`) is private: it lists the questions, "Show on stage" puts one on the stage screen as a message, "Dismiss" hides it. Questions are never part of the public room state (`/api/v1/rooms/<id>`).

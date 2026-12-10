@@ -37,6 +37,7 @@ const cookie = req => Object.fromEntries((req.headers.cookie || '').split(/;\s*/
 const me = req => accounts.user(cookie(req));
 const setCookie = (req, res, tok, maxAge = 30 * 86400) => res.setHeader('set-cookie', `ts=${tok}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : ''}`);
 const mine = (user, id) => { const r = rooms.get(id); return r && r.owner === user.id ? r : null; };
+const askAt = new Map();
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css' };
 
 http.createServer(async (req, res) => {
@@ -74,6 +75,19 @@ http.createServer(async (req, res) => {
       }
       if (req.method === 'DELETE') { rooms.delete(r.id); for (const c of clients.get(r.id) || []) c.end(); clients.delete(r.id); dirty = true; return json(res, 200, { ok: true }); }
     }
+    if ((m = p.match(/^\/api\/rooms\/(\w+)\/ask$/)) && req.method === 'POST') { // audience question, no key
+      const room = rooms.get(m[1]); if (!room) return json(res, 404, { error: 'not found' });
+      const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress).split(',')[0].trim(), last = askAt.get(ip) || 0;
+      if (Date.now() - last < 5000) return json(res, 429, { error: 'Wait a few seconds', code: 'rate' });
+      const b = await body(req);
+      try { apply(room, { type: 'ask', text: b.text, name: b.name }); } catch (e) { return json(res, 400, { error: e.message }); }
+      askAt.set(ip, Date.now()); if (askAt.size > 5000) askAt.clear(); dirty = true; return json(res, 200, { ok: true });
+    }
+    if ((m = p.match(/^\/api\/rooms\/(\w+)\/questions$/)) && req.method === 'GET') {
+      const room = rooms.get(m[1]); if (!room) return json(res, 404, { error: 'not found' });
+      if (url.searchParams.get('key') !== room.key) return json(res, 403, { error: 'bad key' });
+      return json(res, 200, { name: room.name, questions: room.questions || [] });
+    }
     if (p === '/healthz') return json(res, 200, { ok: true, rooms: rooms.size });
     if (p === '/api/time') return json(res, 200, { now: Date.now() });
     if (p === '/api/rooms' && req.method === 'POST') {
@@ -101,7 +115,7 @@ http.createServer(async (req, res) => {
       try { apply(room, b.action || {}); } catch (e) { return json(res, 400, { error: e.message }); }
       dirty = true; broadcast(room); return json(res, 200, { ok: true });
     }
-    if (p === '/' || p === '/login' || p === '/dashboard' || /^\/r\/\w+\/(control|output|agenda)$/.test(p)) { res.writeHead(200, { 'content-type': MIME['.html'] }); return res.end(fs.readFileSync(path.join(dir, 'public/index.html'))); }
+    if (p === '/' || p === '/login' || p === '/dashboard' || /^\/r\/\w+\/(control|output|agenda|ask|moderate)$/.test(p)) { res.writeHead(200, { 'content-type': MIME['.html'] }); return res.end(fs.readFileSync(path.join(dir, 'public/index.html'))); }
     const f = path.join(dir, 'public', path.basename(p));
     if (fs.existsSync(f) && fs.statSync(f).isFile()) { res.writeHead(200, { 'content-type': MIME[path.extname(f)] || 'application/octet-stream' }); return res.end(fs.readFileSync(f)); }
     json(res, 404, { error: 'not found' });
