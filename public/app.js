@@ -194,7 +194,7 @@ function render() {
           <details class="menu" data-k="m-${x.id}"><summary class="btn" aria-label="${t('talkOpts')}">⋯</summary><div class="pop">
             <label>${t('type')}<select data-f="mode">${Object.entries(types()).map(([k, v]) => `<option value="${k}" ${k === x.mode ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
             <label class="chk"><input data-f="linked" type="checkbox" ${x.linked ? 'checked' : ''}> ${t('auto')}</label>
-            <label>${t('notesT')}<textarea data-f="notes" rows="3" placeholder="${t('notesPh')}">${esc(x.notes || '')}</textarea></label>
+            <label>${t('notesT')}<textarea data-f="notes" rows="2" placeholder="${t('notesPh')}">${esc(x.notes || '')}</textarea></label>
             <button data-a="sched">${t('schedStart')}</button>
             <div class="row"><button data-a="up">${t('up')}</button><button data-a="down">${t('down')}</button></div>
             <button data-a="del" class="danger">${t('del')}</button></div></details>
@@ -216,9 +216,14 @@ function render() {
       <p class="foot">${t('keys')} ${t('demoNote')}</p></main>`;
     app.querySelectorAll('details[data-k]').forEach(d => { if (open.has(d.dataset.k)) d.open = true; });
     $('#mc').value = room.message.color;
-    bindControls(); bindLang(); bindOU();
+    bindControls(); bindLang(); bindOU(); growNotes();
   }
   tick();
+}
+// A note is up to 500 characters, so the field grows with what is typed instead of hiding it behind a scrollbar.
+// It stops at 220px (about nine lines) and then scrolls, so a long note cannot push the menu off the screen.
+function growNotes(only) {
+  for (const i of only ? [only] : app.querySelectorAll('textarea[data-f=notes]')) { i.style.height = 'auto'; i.style.height = Math.min(i.scrollHeight + 2, 220) + 'px'; }
 }
 function pwForm(view) {
   app.innerHTML = `<header class="top"><b>Timedstage</b>${langSel()}</header><main class="auth"><h1>${t('pwProt')}</h1><p class="hint">${t('pwProtD')}</p>
@@ -325,6 +330,7 @@ function bindControls() {
     else if (a === 'show') act({ type: 'message', text: $('#mt').value, color: $('#mc').value, flash: $('#mf').checked, visible: true });
     else if (a === 'hide') act({ type: 'hideMessage' });
   });
+  app.querySelectorAll('textarea[data-f=notes]').forEach(i => { i.oninput = () => growNotes(i); });
   app.querySelectorAll('[data-f]').forEach(i => i.onchange = () => {
     const id = i.closest('[data-id]').dataset.id, f = i.dataset.f;
     if (f === 'duration') { const s = parseDuration(i.value); if (s == null) { alert(t('durBad')); render(); return; } return act({ type: 'updateTimer', id, duration: s }); }

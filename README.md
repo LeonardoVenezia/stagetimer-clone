@@ -25,7 +25,7 @@ Create a room on the home page. You get a private control link (with key) and pu
 ## Not yet
 - Paddle billing and plan limits (a proposal, not code)
 - Password reset and email verification (both need an email service)
-- Multi-day shows, notes per talk, named connections, hiding the logo, per-view layouts, a Companion module (the API works from Companion today)
+- Multi-day shows, named connections, hiding the logo, per-view layouts, a Companion module (the API works from Companion today)
 - Hosting with persistence: the free Render demo forgets rooms when it sleeps (see Known debt)
 
 ## API
@@ -50,7 +50,11 @@ The UI is English by default with a Spanish translation. Pick it in the header s
 
 ## CSV
 
-In the control panel, Schedule, "CSV import / export": download the talks as `title,speaker,time` or add talks from a CSV (time is minutes:seconds, a plain number means minutes). New rooms start with example talks in the chosen language.
+In the control panel, Schedule, "CSV import / export": download the talks as `title,speaker,time,notes` or add talks from a CSV (time is minutes:seconds, a plain number means minutes; the notes column is optional, so a three-column file still imports). New rooms start with example talks in the chosen language.
+
+## Notes
+
+Each talk can carry a short internal note for the crew ("hold the video", "mic 2 has no spare battery"). Write it in the talk's menu; it is capped at 500 characters and sections have none. The note of the current talk shows above the clock on the control panel and the operator screen, and `?notes=1` on the agenda shows every talk's note under its title. The stage screen never shows notes: that screen is for the audience.
 
 ## Sections
 
