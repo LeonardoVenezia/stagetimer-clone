@@ -131,7 +131,7 @@ Every error is JSON with an `error` text.
 | `401` | No token, a wrong token, or a read key used for an action | `{"error":"invalid token","code":"unauthorized"}` or `{"error":"this token is read-only","code":"unauthorized"}` |
 | `403` | A role key sending an action its role cannot send, or opening a screen its role cannot open | `{"error":"this key cannot do that (needs the control key)","code":"forbidden"}` or `{"error":"this key cannot open that screen","code":"forbidden"}` |
 | `403` | Questions list called with the read key or the operator key | `{"error":"bad key","code":"forbidden"}` |
-| `404` | The room does not exist (it may have been deleted) | `{"error":"not found"}` |
+| `404` | The room does not exist. The link may be right: rooms live in memory and are lost when the server restarts (the demo server restarts by itself after 15 minutes with no visitors), or the room was deleted. The body carries `code: "room_gone"` so a client can tell this apart from a missing key. | `{"error":"room not found","code":"room_gone"}` |
 
 ```bash
 # a read key cannot start the timer

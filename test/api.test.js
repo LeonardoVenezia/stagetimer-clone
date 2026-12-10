@@ -56,3 +56,23 @@ test('healthz', async () => {
   await once(p.stdout, 'data');
   try { assert.equal((await (await fetch(`http://localhost:${port}/healthz`)).json()).ok, true); } finally { p.kill(); }
 });
+
+test('a room that is gone says so, and a wrong key on a live room says something else', async () => {
+  const port = 3150 + Math.floor(Math.random() * 500);
+  const p = spawn('node', ['server.js'], { env: { ...process.env, PORT: port, DATA_FILE: `/tmp/gone-${port}.json` } });
+  await once(p.stdout, 'data');
+  try {
+    const base = `http://localhost:${port}`;
+    const gone = await fetch(`${base}/api/v1/rooms/doesnotexist?view=control&key=abc123`);
+    assert.equal(gone.status, 404);
+    assert.equal((await gone.json()).code, 'room_gone', 'a room that is not there is not a bad key');
+    const q = await fetch(`${base}/api/rooms/doesnotexist/questions?key=abc123`);
+    assert.equal((await q.json()).code, 'room_gone', 'the moderator poll gets the same answer');
+    const ev = await fetch(`${base}/api/rooms/doesnotexist/events?view=output&key=abc123`);
+    assert.equal((await ev.json()).code, 'room_gone', 'and so does the screen feed');
+    const { id } = await (await fetch(`${base}/api/rooms`, { method: 'POST', body: '{}' })).json();
+    const wrong = await fetch(`${base}/api/v1/rooms/${id}?view=control&key=abc123`);
+    assert.equal(wrong.status, 401);
+    assert.equal((await wrong.json()).code, 'unauthorized', 'a live room with a key that is not its own keeps its own answer');
+  } finally { p.kill(); }
+});

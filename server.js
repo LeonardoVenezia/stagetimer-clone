@@ -126,6 +126,8 @@ function runAction(room, role, a) {
   dirty = true; broadcast(room); return null;
 }
 const json = (res, code, obj) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(JSON.stringify(obj)); };
+// A room that is not in memory. The link may be right: the room is gone (server restarted, demo slept, or it was deleted).
+const gone = res => json(res, 404, { error: 'room not found', code: 'room_gone' });
 const deny = (res, ac) => json(res, 401, ac.badKey ? { error: 'invalid token', code: 'unauthorized' } : { error: 'password required', needsPassword: !!ac.needsPassword, view: ac.view });
 const body = req => new Promise((ok, no) => {
   let s = ''; req.on('data', c => { s += c; if (s.length > 1e5) { no(new Error('too large')); req.destroy(); } });
@@ -142,7 +144,7 @@ http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x'); const p = url.pathname; let m;
   try {
     if ((m = p.match(/^\/api\/v1\/rooms\/(\w+)$/)) && req.method === 'GET') { // read-only public state
-      const room = rooms.get(m[1]); if (!room) return json(res, 404, { error: 'not found' });
+      const room = rooms.get(m[1]); if (!room) return gone(res);
       const ac = access(req, url, room); if (!ac.ok) return deny(res, ac);
       const st = stateForAccess(room, ac, url.searchParams.get('view'));
       if (!st) return json(res, 403, { error: 'this key cannot open that screen', code: 'forbidden' });
@@ -152,7 +154,7 @@ http.createServer(async (req, res) => {
       return json(res, 200, out);
     }
     if ((m = p.match(/^\/api\/rooms\/(\w+)\/unlock$/)) && req.method === 'POST') {
-      const room = rooms.get(m[1]); if (!room) return json(res, 404, { error: 'not found' });
+      const room = rooms.get(m[1]); if (!room) return gone(res);
       const b = await body(req); const view = b.view, ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress).split(',')[0].trim(), k = `${ip}|${room.id}`;
       const f = unlockAt.get(k); if (f && f.n >= 10 && Date.now() < f.until) return json(res, 429, { error: 'Too many attempts. Try again in a few minutes.', code: 'rate' });
       const h = VIEWS.includes(view) && room.passwords?.[view];
@@ -161,7 +163,7 @@ http.createServer(async (req, res) => {
       unlockAt.delete(k); addCookie(res, `va_${room.id}_${view}=${viewToken(room, view)}${cookieOpts(req)}`); return json(res, 200, { ok: true });
     }
     if ((m = p.match(/^\/api\/v1\/rooms\/(\w+)\/actions$/)) && req.method === 'POST') { // Bearer-token action API
-      const room = rooms.get(m[1]); if (!room) return json(res, 404, { error: 'not found' });
+      const room = rooms.get(m[1]); if (!room) return gone(res);
       const role = roleForKey(room, (req.headers.authorization || '').replace(/^Bearer\s+/i, ''));
       if (!role) return json(res, 401, { error: 'invalid token', code: 'unauthorized' });
       const b = await body(req);
@@ -189,7 +191,7 @@ http.createServer(async (req, res) => {
       if (req.method === 'DELETE') { rooms.delete(r.id); for (const c of clients.get(r.id) || []) c.res.end(); clients.delete(r.id); dirty = true; return json(res, 200, { ok: true }); }
     }
     if ((m = p.match(/^\/api\/rooms\/(\w+)\/ask$/)) && req.method === 'POST') { // audience question, no key
-      const room = rooms.get(m[1]); if (!room) return json(res, 404, { error: 'not found' });
+      const room = rooms.get(m[1]); if (!room) return gone(res);
       if (!access(req, url, room, 'ask').ok) return json(res, 401, { error: 'password required', needsPassword: true, view: 'ask' });
       const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress).split(',')[0].trim(), last = askAt.get(ip) || 0;
       if (Date.now() - last < 5000) return json(res, 429, { error: 'Wait a few seconds', code: 'rate' });
@@ -198,7 +200,7 @@ http.createServer(async (req, res) => {
       askAt.set(ip, Date.now()); if (askAt.size > 5000) askAt.clear(); dirty = true; return json(res, 200, { ok: true });
     }
     if ((m = p.match(/^\/api\/rooms\/(\w+)\/questions$/)) && req.method === 'GET') {
-      const room = rooms.get(m[1]); if (!room) return json(res, 404, { error: 'not found' });
+      const room = rooms.get(m[1]); if (!room) return gone(res);
       const role = roleForKey(room, keyOf(req, url)); // the moderator key is the point of this endpoint
       if (role !== 'control' && role !== 'moderator') return json(res, 403, { error: 'bad key', code: 'forbidden' });
       return json(res, 200, { name: room.name, questions: room.questions || [] });
@@ -215,7 +217,7 @@ http.createServer(async (req, res) => {
       return json(res, 201, { id: r.id, key: r.key });
     }
     if ((m = p.match(/^\/api\/rooms\/(\w+)\/events$/))) {
-      const room = rooms.get(m[1]); if (!room) return json(res, 404, { error: 'not found' });
+      const room = rooms.get(m[1]); if (!room) return gone(res);
       const ac = access(req, url, room); if (!ac.ok) return deny(res, ac);
       const st = stateForAccess(room, ac, url.searchParams.get('view'));
       if (!st) return json(res, 403, { error: 'this key cannot open that screen', code: 'forbidden' });
@@ -233,7 +235,7 @@ http.createServer(async (req, res) => {
       return;
     }
     if ((m = p.match(/^\/api\/rooms\/(\w+)\/action$/)) && req.method === 'POST') {
-      const room = rooms.get(m[1]); if (!room) return json(res, 404, { error: 'not found' });
+      const room = rooms.get(m[1]); if (!room) return gone(res);
       const b = await body(req);
       const role = roleForKey(room, b.key); if (!role) return json(res, 403, { error: 'bad key' });
       const bad = runAction(room, role, b.action || {}); if (bad) return json(res, bad.code, bad.body);

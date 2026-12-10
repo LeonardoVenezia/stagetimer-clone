@@ -141,3 +141,33 @@ test('control page drives output page in a real browser', { skip, timeout: 60000
     ctl.close(); out.close();
   } finally { br.kill(); srv.kill(); }
 });
+
+test('a room that is gone tells the truth instead of blaming the link', { skip, timeout: 60000 }, async () => {
+  const sp = 3700 + Math.floor(Math.random() * 100), cp = sp + 400;
+  const srv = spawn('node', ['server.js'], { env: { ...process.env, PORT: sp, DATA_FILE: `/tmp/e2e-gone-${sp}.json` } });
+  await once(srv.stdout, 'data');
+  const br = spawn(chrome, ['--headless=new', '--no-sandbox', '--disable-gpu', `--remote-debugging-port=${cp}`, `--user-data-dir=/tmp/e2e-gone-${cp}`, 'about:blank'], { stdio: 'ignore' });
+  try {
+    for (let i = 0; i < 50; i++) { try { await fetch(`http://localhost:${cp}/json/version`); break; } catch { await sleep(200); } }
+    const { id, key } = await (await fetch(`http://localhost:${sp}/api/rooms`, { method: 'POST', body: '{}' })).json();
+    const stage = await page(cp, `http://localhost:${sp}/r/lostroom1/output?key=abc123`);
+    const mod = await page(cp, `http://localhost:${sp}/r/lostroom1/moderate?key=abc123`);
+    const nokey = await page(cp, `http://localhost:${sp}/r/lostroom1/control`);
+    const badkey = await page(cp, `http://localhost:${sp}/r/${id}/control?key=notakey`);
+    const alive = await page(cp, `http://localhost:${sp}/r/${id}/control?key=${key}`);
+    await sleep(2500);
+    const stageText = await stage.ev(`document.body.innerText`);
+    assert.match(stageText, /This room no longer exists/, `the stage screen says the room is gone, got: ${stageText}`);
+    assert.doesNotMatch(stageText, /not a control link/, 'and does not blame the link');
+    assert.match(stageText, /Create a new room/, 'and offers the way out');
+    const modText = await mod.ev(`document.body.innerText`);
+    assert.match(modText, /The room you were moderating is gone/, `the moderator gets their own version, got: ${modText}`);
+    assert.match(modText, /Ask the organizer for a new moderator link/, 'with the way to recover');
+    const nokeyText = await nokey.ev(`document.body.innerText`);
+    assert.match(nokeyText, /not a control link/, 'a link with no key keeps the old message');
+    const badText = await badkey.ev(`document.body.innerText`);
+    assert.match(badText, /This key is not one of this room's keys/, `a wrong key on a live room says that, got: ${badText}`);
+    assert.match(await alive.ev(`document.body.innerText`), /Event name|Share|control/i, 'a live room with its own key still opens');
+    stage.close(); mod.close(); nokey.close(); badkey.close(); alive.close();
+  } finally { br.kill(); srv.kill(); }
+});

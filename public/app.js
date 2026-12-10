@@ -96,12 +96,15 @@ if (parts[0] === 'login') {
 } else {
   // Which screen this page is: the server decides what each key may open.
   const pageView = { control: 'control', operator: 'operator', moderate: 'moderator', output: 'output', agenda: 'agenda', ask: 'ask' }[parts[2]] || 'full';
+  const needsKey = parts[2] === 'control' || parts[2] === 'operator' || parts[2] === 'moderate'; // screens that are useless without a key
   const vq = `?view=${pageView}&key=${encodeURIComponent(key || '')}`;
   const startEvents = () => { const es = new EventSource(`/api/rooms/${parts[1]}/events${vq}`); es.onmessage = e => { const d = JSON.parse(e.data); offset = d.now - Date.now(); room = d.room; render(); }; };
   fetch(`/api/v1/rooms/${parts[1]}${vq}`).then(async r => { const d = await r.json().catch(() => ({}));
     if (r.ok) { offset = d.now - Date.now(); room = d.room; render(); startEvents(); setInterval(() => room && tick(), 200); }
     else if (d.needsPassword) pwForm(d.view);
     else if (r.status === 403) app.innerHTML = `<main><h1>${t('keyNotFor')}</h1><p>${t('keyNotForD')}</p><p><a href="/">${t('goHome')}</a></p></main>`;
+    else if (d.code === 'room_gone' && (key || !needsKey)) goneView(parts[2] === 'moderate'); // the link is right, the room behind it is not there anymore
+    else if (key && d.code === 'unauthorized') badKeyView(); // the room is alive but this key is not one of its keys
     else app.innerHTML = `<main><h1>${t('notCtl')}</h1><p>${t('notCtlD')}</p><p><a href="/">${t('goHome')}</a></p></main>`; }).catch(() => {});
   // never rebuild the page while the user is typing in a field
   document.addEventListener('focusout', () => setTimeout(() => { if (pending && !editing()) render(); }, 50));
@@ -245,6 +248,22 @@ function render() {
 function growNotes(only) {
   for (const i of only ? [only] : app.querySelectorAll('textarea[data-f=notes]')) { i.style.height = 'auto'; i.style.height = Math.min(i.scrollHeight + 2, 220) + 'px'; }
 }
+// The room in the link is not in memory: the link is right, the room is gone (the server restarted, or it was deleted).
+// Whoever opens it needs to know that, and what to do next, instead of being told their link is wrong.
+function goneView(forModerator) {
+  document.title = (forModerator ? t('modGoneT') : t('goneT')) + ' · Timedstage';
+  const body = forModerator
+    ? `<h1>${t('modGoneT')}</h1><p class="hint">${t('modGoneD')}</p>`
+    : `<h1>${t('goneT')}</h1><p class="hint">${t('goneD')}</p><p class="hint">${t('goneOrg')}</p><p class="hint">${t('goneGuest')}</p>`;
+  app.innerHTML = `<header class="top"><b>Timedstage</b>${langSel()}</header><main class="auth">${body}${forModerator ? `<p><a href="/">${t('goHome')}</a></p>` : `<p><a class="cta btn" href="/">${t('goneNew')}</a></p>`}</main>`;
+  bindLang();
+}
+// The room is alive and the link carries a key, but not one of this room's keys.
+function badKeyView() {
+  document.title = t('badKeyT') + ' · Timedstage';
+  app.innerHTML = `<header class="top"><b>Timedstage</b>${langSel()}</header><main class="auth"><h1>${t('badKeyT')}</h1><p class="hint">${t('badKeyD')}</p><p><a href="/">${t('goHome')}</a></p></main>`;
+  bindLang();
+}
 function pwForm(view) {
   app.innerHTML = `<header class="top"><b>Timedstage</b>${langSel()}</header><main class="auth"><h1>${t('pwProt')}</h1><p class="hint">${t('pwProtD')}</p>
     <form id="pf"><label>${t('password')}<input type="password" name="password" autocomplete="off" required autofocus></label><p class="err" role="alert"></p><button class="cta" type="submit">${t('pwGo')}</button></form></main>`;
@@ -265,10 +284,17 @@ function askView() {
 }
 function modView() {
   document.title = t('modT') + ' · ' + room.name;
+  let stopped = false; // a room that is not there anymore is not worth asking every 3 seconds
   const load = async () => {
-    if (editing()) return;
+    if (editing() || stopped) return;
     const r = await fetch(`/api/rooms/${parts[1]}/questions?key=${encodeURIComponent(key || '')}`);
-    if (!r.ok) { app.innerHTML = `<main><h1>${t('notCtl')}</h1><p>${t('notCtlD')}</p></main>`; return; }
+    if (!r.ok) {
+      stopped = true;
+      const d = await r.json().catch(() => ({}));
+      if (d.code === 'room_gone') goneView(true);
+      else app.innerHTML = `<main><h1>${t('keyNotFor')}</h1><p>${t('keyNotForD')}</p><p><a href="/">${t('goHome')}</a></p></main>`;
+      return;
+    }
     const qs = (await r.json()).questions, pend = qs.filter(q => q.status === 'pending'), done = qs.filter(q => q.status !== 'pending').reverse();
     const card = q => `<div class="ev q-${q.status}" data-id="${q.id}"><div><b>${esc(q.text)}</b><div class="hint">${q.name ? esc(q.name) + ' · ' : ''}${new Date(q.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}${q.status === 'shown' ? ' · ' + t('qShown') : q.status === 'dismissed' ? ' · ' + t('qDismissed') : ''}</div></div>
       <div class="row">${q.status === 'pending' ? `<button data-s="shown" class="primary">${t('showStage')}</button><button data-s="dismissed">${t('dismiss')}</button>` : `<button data-s="pending">${t('restore')}</button>`}</div></div>`;
