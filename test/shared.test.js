@@ -6,3 +6,11 @@ test('public/engine.js is in sync and browser-safe', () => {
   assert.equal(fs.readFileSync(new URL('../public/engine.js', import.meta.url), 'utf8'), a, 'run: cp engine.js public/engine.js');
   assert.equal(/from\s+['"]node:/.test(a), false, 'engine.js is served to browsers: no node: imports');
 });
+
+import { spawn as spawn2 } from 'node:child_process';
+import { once as once2 } from 'node:events';
+test('operator, ask and moderate pages are served', async () => {
+  const port = 4100 + Math.floor(Math.random() * 90);
+  const p = spawn2('node', ['server.js'], { env: { ...process.env, PORT: port, DATA_FILE: `/tmp/pg-${port}.json` } }); await once2(p.stdout, 'data');
+  try { for (const v of ['operator', 'ask', 'moderate']) { const r = await fetch(`http://localhost:${port}/r/abcd1234/${v}`); assert.equal(r.status, 200, v); assert.match(await r.text(), /app\.js/); } } finally { p.kill(); }
+});

@@ -115,7 +115,7 @@ http.createServer(async (req, res) => {
       try { apply(room, b.action || {}); } catch (e) { return json(res, 400, { error: e.message }); }
       dirty = true; broadcast(room); return json(res, 200, { ok: true });
     }
-    if (p === '/' || p === '/login' || p === '/dashboard' || /^\/r\/\w+\/(control|output|agenda|ask|moderate)$/.test(p)) { res.writeHead(200, { 'content-type': MIME['.html'] }); return res.end(fs.readFileSync(path.join(dir, 'public/index.html'))); }
+    if (p === '/' || p === '/login' || p === '/dashboard' || /^\/r\/\w+\/(control|output|agenda|ask|moderate|operator)$/.test(p)) { res.writeHead(200, { 'content-type': MIME['.html'] }); return res.end(fs.readFileSync(path.join(dir, 'public/index.html'))); }
     const f = path.join(dir, 'public', path.basename(p));
     if (fs.existsSync(f) && fs.statSync(f).isFile()) { res.writeHead(200, { 'content-type': MIME[path.extname(f)] || 'application/octet-stream' }); return res.end(fs.readFileSync(f)); }
     json(res, 404, { error: 'not found' });

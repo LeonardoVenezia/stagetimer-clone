@@ -56,3 +56,7 @@ Anyone can still make a room without an account. With an account (`/login`, crea
 ## Audience questions and moderator
 
 Control panel, "Share screens", has two more links. **Audience questions** (`/r/<id>/ask`) is public: anyone can send a question (280 characters, optional name, one per 5 seconds per IP). **Moderator** (`/r/<id>/moderate?key=...`) is private: it lists the questions, "Show on stage" puts one on the stage screen as a message, "Dismiss" hides it. Questions are never part of the public room state (`/api/v1/rooms/<id>`).
+
+## Operator view
+
+`/r/<id>/operator?key=...` is a simplified control page for whoever calls the show: big Pause/Start and Next, previous and ±1 minute, and the talk list with a play button on each. It uses the same secret key as the control page, so it is a simpler screen, not a lower permission level. Separate keys per role is a later item.

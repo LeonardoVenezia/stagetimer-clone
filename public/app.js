@@ -97,6 +97,17 @@ function render() {
   pending = false;
   if (view === 'output') {
     app.innerHTML = `<div class="out ${opt.theme}"><div id="big" class="big" style="font-size:${opt.size}vw"></div>${opt.title ? '<div id="ttl" class="ttl"></div>' : ''}${msgHtml()}</div>`;
+  } else if (view === 'operator') {
+    if (!key) { app.innerHTML = `<main><h1>${t('notCtl')}</h1><p>${t('notCtlD')}</p></main>`; return; }
+    const cur = room.run.timerId;
+    app.innerHTML = `<header class="top"><b>Timedstage</b><span>${t('opT')}</span>${langSel()}</header><main class="op">
+      <div id="status" class="status"></div><div id="big" class="big sm"></div>
+      <div class="opbtns">${room.run.running ? `<button data-a="pause" class="primary">${t('pause')}</button>` : `<button data-a="start" class="primary">${t('start')}</button>`}<button data-a="next">${t('next')}</button></div>
+      <div class="opbtns small"><button data-a="prev">${t('prev')}</button><button data-a="adj" data-s="-60">${t('minus1')}</button><button data-a="adj" data-s="60">${t('plus1')}</button></div>
+      <ol class="agenda">${room.timers.map(x => x.heading ? `<li class="hd"><b>${esc(x.title)}</b></li>` : `<li class="${x.id === cur ? 'cur' : ''}" data-id="${x.id}"><div><b>${esc(x.title)}</b>${x.speaker ? ` <span class="sp">${esc(x.speaker)}</span>` : ''}</div><div class="row"><span class="dur">${durText(x.duration)}</span><button data-a="startid" aria-label="${t('runTalk')}">▶</button></div></li>`).join('')}</ol></main>`;
+    bindLang();
+    app.querySelectorAll('[data-a]').forEach(b => b.onclick = () => { const k = b.dataset.a, id = b.closest('[data-id]')?.dataset.id;
+      act(k === 'adj' ? { type: 'adjust', seconds: +b.dataset.s } : k === 'startid' ? { type: 'start', id } : { type: k }); });
   } else if (view === 'agenda') {
     const pl = plan(room);
     app.innerHTML = `<header class="top"><b>Timedstage</b><span>${t('agenda')}</span>${langSel()}</header><main><h1>${esc(room.name)}</h1>
@@ -116,6 +127,7 @@ function render() {
       <details class="card" data-k="share"><summary><b>${t('shareT')}</b> <span class="hint">${t('shareS')}</span></summary>
         ${link(t('stageScreen'), t('stageD'), base + '/output')}
         ${link(t('agenda'), t('agendaD'), base + '/agenda')}
+        ${link(t('opT'), t('opD'), `${base}/operator?key=${key}`, true)}
         ${link(t('askT'), t('askD'), base + '/ask')}
         ${link(t('modT'), t('modD'), `${base}/moderate?key=${key}`, true)}
         ${link(t('ctlLink'), t('ctlD'), `${base}/control?key=${key}`, true)}

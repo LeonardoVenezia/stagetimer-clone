@@ -41,6 +41,7 @@ const D = {
     askT: 'Audience questions', askD: 'Give this link or QR to the audience so they can send questions.', modT: 'Moderator (private)', modD: 'Read the questions and send the good ones to the stage screen. Keep this link private.',
     askHint: 'Send a question to the organizers.', yourQ: 'Your question', yourName: 'Your name (optional)', sendQ: 'Send question', sentQ: 'Sent. Thank you!', err_q: 'Could not send. Check the text and try again.', err_rate2: 'Wait a few seconds before sending another.',
     qPending: 'Waiting', qDone: 'Handled', noQ: 'No questions yet. They show up here by themselves.', qShown: 'sent to stage', qDismissed: 'dismissed', dismiss: 'Dismiss', restore: 'Back to waiting',
+    opT: 'Operator (private)', opD: 'Simple controls for whoever calls the show: Start, Next and the talk list. Keep this link private.',
     newTalk: 'New talk', language: 'Language'
   },
   es: {
@@ -82,6 +83,7 @@ const D = {
     askT: 'Preguntas del público', askD: 'Pasá este link al público para que mande preguntas.', modT: 'Moderador (privado)', modD: 'Leé las preguntas y mandá las buenas a la pantalla del escenario. Mantené este link privado.',
     askHint: 'Mandá una pregunta a los organizadores.', yourQ: 'Tu pregunta', yourName: 'Tu nombre (opcional)', sendQ: 'Enviar pregunta', sentQ: '¡Enviada, gracias!', err_q: 'No se pudo enviar. Revisá el texto e intentá de nuevo.', err_rate2: 'Esperá unos segundos antes de mandar otra.',
     qPending: 'En espera', qDone: 'Atendidas', noQ: 'Todavía no hay preguntas. Aparecen acá solas.', qShown: 'enviada al escenario', qDismissed: 'descartada', dismiss: 'Descartar', restore: 'Volver a espera',
+    opT: 'Operador (privado)', opD: 'Controles simples para quien dirige el show: Start, Siguiente y la lista de charlas. Mantené este link privado.',
     newTalk: 'Nueva charla', language: 'Idioma'
   }
 };

@@ -99,3 +99,4 @@ body{overflow-x:hidden}
 .dh{justify-content:space-between;align-items:center}.evs{display:flex;flex-direction:column;gap:10px}.ev{display:flex;justify-content:space-between;align-items:center;gap:12px;background:#161922;border:1px solid #23262d;border-radius:12px;padding:14px 16px}.empty{color:#8b93a1;padding:30px 0}
 a.btn{display:inline-block;text-decoration:none}
 textarea{width:100%;padding:10px;font:inherit;background:#232731;color:#eee;border:1px solid #3a4050;border-radius:8px}.ok{color:#5fd38d;min-height:1.2em;margin:0}.q-dismissed{opacity:.5}.q-shown{border-color:#2f7d4f}
+.op{max-width:720px;text-align:center}.op .big{margin:8px 0}.opbtns{display:flex;gap:10px;justify-content:center;margin:12px 0}.opbtns button{flex:1;max-width:260px;padding:18px 10px;font-size:1.3em}.opbtns.small button{padding:10px;font-size:1em}.op .agenda{text-align:left;margin-top:22px}.op .agenda li button{padding:8px 14px}
