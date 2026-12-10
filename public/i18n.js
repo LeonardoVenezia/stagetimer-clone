@@ -35,6 +35,9 @@ const D = {
     csv: 'CSV import / export', csvExport: 'Download talks as CSV', csvImport: 'Add talks from a CSV file', csvHelp: 'Columns: title, speaker, time (like 10:00). Works with Excel and Google Sheets.', csvBad: 'Could not read that file. Use columns: title, speaker, time (minutes:seconds, like 10:00).',
     defName: 'Untitled event', defT1: 'Opening', defT2: 'Keynote', defSp: 'Speaker',
     section: 'Section name', addSection: '+ Add a section', newSection: 'New section', delSec: 'Delete section',
+    logIn: 'Log in', signUp: 'Create account', logOut: 'Log out', email: 'Email', password: 'Password', pwHint: 'At least 8 characters.', noAccount: 'No account yet?', haveAccount: 'Already have an account?',
+    err_bad: 'Wrong email or password', err_exists: 'That email already has an account', err_email: 'Enter a valid email', err_password: 'The password needs at least 8 characters', err_rate: 'Too many attempts. Try again in a few minutes.',
+    myEvents: 'My events', newEvent: '+ New event', noEvents: 'No events yet. Create your first one.', talksN: 'talks', openCtl: 'Open control panel', duplicate: 'Duplicate', delEvent: 'Delete event', delEventAsk: 'Delete this event and its links for good?',
     newTalk: 'New talk', language: 'Language'
   },
   es: {
@@ -70,6 +73,9 @@ const D = {
     csv: 'Importar / exportar CSV', csvExport: 'Descargar charlas en CSV', csvImport: 'Agregar charlas desde un CSV', csvHelp: 'Columnas: título, orador, tiempo (como 10:00). Funciona con Excel y Google Sheets.', csvBad: 'No pude leer ese archivo. Usá columnas: título, orador, tiempo (minutos:segundos, como 10:00).',
     defName: 'Evento sin nombre', defT1: 'Apertura', defT2: 'Charla principal', defSp: 'Orador',
     section: 'Nombre de la sección', addSection: '+ Agregar sección', newSection: 'Nueva sección', delSec: 'Borrar sección',
+    logIn: 'Iniciar sesión', signUp: 'Crear cuenta', logOut: 'Cerrar sesión', email: 'Email', password: 'Contraseña', pwHint: 'Al menos 8 caracteres.', noAccount: '¿Todavía no tenés cuenta?', haveAccount: '¿Ya tenés cuenta?',
+    err_bad: 'Email o contraseña incorrectos', err_exists: 'Ese email ya tiene una cuenta', err_email: 'Ingresá un email válido', err_password: 'La contraseña necesita al menos 8 caracteres', err_rate: 'Demasiados intentos. Probá de nuevo en unos minutos.',
+    myEvents: 'Mis eventos', newEvent: '+ Nuevo evento', noEvents: 'Todavía no hay eventos. Creá el primero.', talksN: 'charlas', openCtl: 'Abrir panel de control', duplicate: 'Duplicar', delEvent: 'Borrar evento', delEventAsk: '¿Borrar este evento y sus links para siempre?',
     newTalk: 'Nueva charla', language: 'Idioma'
   }
 };

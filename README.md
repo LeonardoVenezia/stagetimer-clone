@@ -48,3 +48,7 @@ In the control panel, Schedule, "CSV import / export": download the talks as `ti
 ## Sections
 
 "+ Add a section" adds a heading row to group talks (for example Morning / Afternoon). Headings have no time and are skipped by Next/Previous and automatic advance; they show in the agenda.
+
+## Accounts and dashboard (optional)
+
+Anyone can still make a room without an account. With an account (`/login`, create one with email and password) rooms you create are saved under **My events** (`/dashboard`): open, duplicate, delete. Passwords are stored only as scrypt hashes, sessions are random tokens in an HttpOnly cookie (hashed on the server, 30 days), and login is rate limited (5 wrong tries, then 10 minutes). Accounts live in `<DATA_FILE>.users.json` next to the rooms file. Not done yet: password reset by email, email verification, an account-level plan (Pro).

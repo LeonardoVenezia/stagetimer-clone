@@ -18,7 +18,39 @@ const types = () => ({ countdown: t('tCountdown'), countup: t('tCountup'), clock
 
 const durText = s => { const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60, p = n => String(n).padStart(2, '0'); return h ? `${h}:${p(m)}:${p(x)}` : `${m}:${p(x)}`; };
 
-if (!parts.length) {
+const acctNav = async () => { try { const u = (await (await fetch('/api/me')).json()).user; const n = app.querySelector('.top'); if (n) n.insertAdjacentHTML('beforeend', u ? `<a class="navlink" href="/dashboard">${t('myEvents')}</a>` : `<a class="navlink" href="/login">${t('logIn')}</a>`); const s = n?.querySelector('.lang'); if (s) n.appendChild(s); } catch {} };
+if (parts[0] === 'login') {
+  document.title = t('logIn') + ' · Timedstage'; let mode = 'login';
+  const draw = (err = '') => { app.innerHTML = `<header class="top"><b><a href="/" class="brand">Timedstage</a></b>${langSel()}</header><main class="auth">
+    <h1>${mode === 'login' ? t('logIn') : t('signUp')}</h1>
+    <form id="af"><label>${t('email')}<input type="email" name="email" autocomplete="email" required></label>
+    <label>${t('password')}<input type="password" name="password" autocomplete="${mode === 'login' ? 'current-password' : 'new-password'}" required minlength="${mode === 'login' ? 1 : 8}"></label>
+    ${mode === 'signup' ? `<p class="hint">${t('pwHint')}</p>` : ''}<p class="err" role="alert">${esc(err)}</p>
+    <button class="cta" type="submit">${mode === 'login' ? t('logIn') : t('signUp')}</button></form>
+    <p class="hint">${mode === 'login' ? t('noAccount') : t('haveAccount')} <a href="#" id="sw">${mode === 'login' ? t('signUp') : t('logIn')}</a></p></main>`;
+    bindLang(); $('#sw').onclick = e => { e.preventDefault(); mode = mode === 'login' ? 'signup' : 'login'; draw(); };
+    $('#af').onsubmit = async e => { e.preventDefault(); const f = new FormData(e.target); const r = await fetch(mode === 'login' ? '/api/login' : '/api/signup', { method: 'POST', body: JSON.stringify({ email: f.get('email'), password: f.get('password') }) }); const j = await r.json(); if (r.ok) location.href = '/dashboard'; else draw(t('err_' + j.code) === 'err_' + j.code ? j.error : t('err_' + j.code)); }; };
+  draw();
+} else if (parts[0] === 'dashboard') {
+  document.title = t('myEvents') + ' · Timedstage';
+  const load = async () => {
+    const r = await fetch('/api/my/rooms'); if (r.status === 401) { location.href = '/login'; return; }
+    const rooms = (await r.json()).rooms;
+    app.innerHTML = `<header class="top"><b><a href="/" class="brand">Timedstage</a></b><span>${t('myEvents')}</span><button id="lo" class="linkbtn">${t('logOut')}</button>${langSel()}</header><main>
+      <div class="row dh"><h1>${t('myEvents')}</h1><button id="ne" class="primary">${t('newEvent')}</button></div>
+      ${rooms.length ? '' : `<p class="empty">${t('noEvents')}</p>`}
+      <div class="evs">${rooms.map(x => `<div class="ev" data-id="${x.id}"><div><b>${esc(x.name)}</b><div class="hint">${x.talks} ${t('talksN')}${x.startAt ? ' · ' + x.startAt : ''}</div></div>
+        <div class="row"><a class="btn primary" href="/r/${x.id}/control?key=${x.key}">${t('openCtl')}</a>
+        <details class="menu"><summary class="btn" aria-label="${t('talkOpts')}">⋯</summary><div class="pop"><button data-d="dup">${t('duplicate')}</button><button data-d="del" class="danger">${t('delEvent')}</button></div></details></div></div>`).join('')}</div></main>`;
+    bindLang();
+    $('#lo').onclick = async () => { await fetch('/api/logout', { method: 'POST' }); location.href = '/'; };
+    $('#ne').onclick = async () => { const j = await (await fetch('/api/rooms', { method: 'POST', body: JSON.stringify({ name: t('defName'), timers: [{ title: t('defT1'), duration: 300 }, { title: t('defT2'), speaker: t('defSp'), duration: 1200 }] }) })).json(); location.href = `/r/${j.id}/control?key=${j.key}&welcome=1`; };
+    app.querySelectorAll('[data-d]').forEach(b => b.onclick = async () => { const id = b.closest('.ev').dataset.id;
+      if (b.dataset.d === 'del') { if (!confirm(t('delEventAsk'))) return; await fetch('/api/my/rooms/' + id, { method: 'DELETE' }); } else await fetch(`/api/my/rooms/${id}/duplicate`, { method: 'POST' });
+      load(); });
+  };
+  load();
+} else if (!parts.length) {
   document.title = t('homeTitle');
   app.innerHTML = `<header class="top"><b>Timedstage</b>${langSel()}</header>
   <main class="home">
@@ -33,7 +65,7 @@ if (!parts.length) {
       <li><b>${t('s3')}</b><span>${t('s3d')}</span></li>
     </ol>
   </main>`;
-  bindLang();
+  bindLang(); acctNav();
   $('#go').onclick = async () => {
     $('#go').disabled = true; $('#go').textContent = t('creating');
     const r = await (await fetch('/api/rooms', { method: 'POST', body: JSON.stringify({ name: t('defName'), timers: [{ title: t('defT1'), duration: 300 }, { title: t('defT2'), speaker: t('defSp'), duration: 1200 }] }) })).json();

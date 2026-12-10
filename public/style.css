@@ -94,3 +94,7 @@ body{overflow-x:hidden}
 @media (max-width:700px){.trow{grid-template-columns:auto 1fr auto}.trow .plan{grid-column:2/3}}
 .hrow{grid-template-columns:auto 1fr auto auto;background:#12151c;border-style:dashed}.hmark{color:#6ab0ff;padding:0 10px}.hin{font-weight:700}
 .agenda li.hd{background:none;border:none;padding:14px 4px 2px;color:#8b93a1;text-transform:uppercase;font-size:.8em;letter-spacing:.06em}
+.top .lang{margin-left:auto}.navlink,.linkbtn{color:#6ab0ff;background:none;border:none;font:inherit;cursor:pointer;text-decoration:none;margin-left:auto}.navlink+.lang,.linkbtn+.lang{margin-left:10px}.brand{color:inherit;text-decoration:none}
+.auth{max-width:380px;margin:30px auto}.auth form{display:flex;flex-direction:column;gap:14px}.auth label{display:flex;flex-direction:column;gap:5px;color:#8b93a1;font-size:.9em}.auth input{padding:10px}.err{color:#ff7b7b;min-height:1.2em;margin:0}
+.dh{justify-content:space-between;align-items:center}.evs{display:flex;flex-direction:column;gap:10px}.ev{display:flex;justify-content:space-between;align-items:center;gap:12px;background:#161922;border:1px solid #23262d;border-radius:12px;padding:14px 16px}.empty{color:#8b93a1;padding:30px 0}
+a.btn{display:inline-block;text-decoration:none}
