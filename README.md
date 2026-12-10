@@ -91,6 +91,15 @@ A room has four keys, all in the control panel, section "API and keys", each wit
 
 Each key opens only its own screen: the operator key on the control panel gets "This key cannot open this page", the moderator key cannot open the operator screen, and none of them can see the others. "New key" replaces one role's key and the old one stops working, so a freelancer who leaves the crew can be cut off without changing anything else.
 
+The matrix (which key opens which screen, which key may send which action) lives in one file, `roles.js`. The server enforces it, the control panel draws one key row per role from it, and `test/docmatrix.test.js` checks `docs/API.md` table by table against it, so the documentation cannot drift from the code. Adding a role is one line there plus its two texts in `public/i18n.js`. A key that is not this room's gets `401 invalid token`, never a public view.
+
+## Known debt (before showing this live)
+
+- **The demo forgets everything when it sleeps.** The public demo runs on a free Render service: when it sleeps, the process restarts and every room, agenda, password and key in `data.json` is gone. For a live demo, the service going to sleep and taking the rooms with it is worse than any missing feature. A persistent disk or a small database is a hosting decision for Leo, not code; until then, create the demo room minutes before the show and keep the tab open.
+- No password reset and no email verification yet: both need an email service, and there is no spending without Leo's OK.
+- Paddle is not connected. The plan limits (free: 1 active event and 3 connections; Pro: unlimited) are a proposal, not code.
+- Rooms, accounts and keys are two JSON files next to each other. That is fine for a demo and not for customers.
+
 ## API
 
 Full reference with copy-and-run examples: [docs/API.md](docs/API.md) (also served at `/docs/api`). Four keys per room (control, operator, moderator, read), documented with a "who can send what" column for every action. Docker: the image now includes `accounts.js` and `docs/`.

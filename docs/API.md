@@ -23,6 +23,7 @@ Give each person the smallest key that does their job: the operator for whoever 
 | `operator` (start, next, talk list) | yes | yes | no | no |
 | `moderator` (event name and questions) | yes | no | yes | no |
 | `output`, `agenda`, `ask` (the public screens) | yes | yes | yes | yes |
+| `full` (the raw room state, what the API returns by default) | yes | yes | no | yes |
 
 "New key" in the panel replaces one role's key: whoever had the old one loses access, the others keep working. `rotateRoleKey` does the same from the API.
 

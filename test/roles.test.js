@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import fs from 'node:fs';
+import { ROLES } from '../roles.js';
 
 test('role keys: operator runs the show, moderator handles questions, neither reaches the rest', async () => {
   const port = 4500 + Math.floor(Math.random() * 90), B = `http://localhost:${port}`, file = `/tmp/roles-${port}.json`;
@@ -64,6 +65,25 @@ test('role keys: operator runs the show, moderator handles questions, neither re
     assert.equal((await act({ type: 'start' }, CTL)).status, 200);
     assert.equal((await act({ type: 'questionStatus', id: qs.questions[0].id, status: 'shown' }, MOD)).status, 200);
     assert.equal((await act({ type: 'rotateRoleKey', role: 'control' }, CTL)).status, 400, 'the control key cannot be rotated by action');
+    // the whole matrix, straight from roles.js: every action, every screen, all four keys
+    const { ACTIONS, SCREENS, can, canOpen } = await import('../roles.js');
+    const fresh = await state(CTL), keys = { control: CTL, operator: fresh.operatorKey, moderator: fresh.moderatorKey, read: fresh.readKey };
+    for (const role of ['operator', 'moderator', 'read']) {
+      for (const type of ACTIONS) {
+        const r = await act({ type }, keys[role]);
+        if (!can(role, type)) assert.equal(r.status, role === 'read' ? 401 : 403, `${role} must not send ${type} (got ${r.status})`);
+        else assert.notEqual(r.status, 403, `${role} may send ${type} (got ${r.status})`);
+      }
+      for (const screen of SCREENS) assert.equal((await fetch(`${B}/api/v1/rooms/${id}?view=${screen}&key=${keys[role]}`)).status, canOpen(role, screen) ? 200 : 403, `${role} / ${screen}`);
+    }
+    const rotates = ['rotateReadKey', 'rotateRoleKey', 'resetViewers']; // these would change the keys the loop above uses
+    for (const type of ACTIONS.filter(t => !rotates.includes(t))) assert.notEqual((await act({ type }, CTL)).status, 403, 'control may send ' + type);
+    for (const screen of SCREENS) assert.equal((await fetch(`${B}/api/v1/rooms/${id}?view=${screen}&key=${CTL}`)).status, 200, 'control / ' + screen);
+    for (const type of rotates) assert.notEqual((await act({ type }, CTL)).status, 403, 'control may send ' + type);
+    // a key that is not this room's is not a free pass to the public view
+    assert.equal((await fetch(`${B}/api/v1/rooms/${id}?key=deadbeefdeadbeef`)).status, 401);
+    assert.equal((await fetch(`${B}/api/v1/rooms/${id}?view=output&key=deadbeefdeadbeef`)).status, 401);
+    assert.equal((await fetch(`${B}/api/rooms/${id}/events?key=deadbeefdeadbeef`)).status, 401);
     // keys survive a restart
     p.kill('SIGTERM'); await once(p, 'exit');
     const raw = JSON.parse(fs.readFileSync(file, 'utf8'))[0];

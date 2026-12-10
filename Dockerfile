@@ -1,6 +1,6 @@
 FROM node:22-alpine
 WORKDIR /app
-COPY package.json server.js engine.js accounts.js ./
+COPY package.json server.js engine.js accounts.js roles.js ./
 COPY docs ./docs
 COPY public ./public
 ENV PORT=3000 DATA_FILE=/data/data.json

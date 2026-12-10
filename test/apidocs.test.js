@@ -38,7 +38,8 @@ test('API docs: every documented example works as written; read key cannot chang
     assert.equal((await (await fetch(`${B}/api/rooms/${id}/questions`, { headers: H(CTL) })).json()).questions.length, 1);
     // rotate: old read key dies, new works
     await act({ type: 'rotateReadKey' });
-    assert.equal((await fetch(`${B}/api/v1/rooms/${id}`, { headers: H(READ) })).status === 200 && (await fetch(`${B}/api/v1/rooms/${id}`, { headers: H(READ) }).then(r => r.json())).room.readKey, undefined);
+    const oldRead = await fetch(`${B}/api/v1/rooms/${id}`, { headers: H(READ) });
+    assert.equal(oldRead.status, 401, 'the rotated read key stops working'); assert.deepEqual(await oldRead.json(), { error: 'invalid token', code: 'unauthorized' });
     const ctl2 = await (await fetch(`${B}/api/v1/rooms/${id}`, { headers: H(CTL) })).json(); assert.notEqual(ctl2.room.readKey, READ);
     // role keys, exactly as docs/API.md shows them
     const ctl3 = await (await fetch(`${B}/api/v1/rooms/${id}`, { headers: H(CTL) })).json();
@@ -48,8 +49,8 @@ test('API docs: every documented example works as written; read key cannot chang
     assert.equal((await act2({ type: 'next' }, OP)).status, 200);
     const denied = await act2({ type: 'deleteTimer', id: ctl3.room.timers[0].id }, OP);
     assert.equal(denied.status, 403); assert.deepEqual(await denied.json(), { error: 'this key cannot do that (needs the control key)', code: 'forbidden' });
-    assert.equal((await (await fetch(`${B}/api/rooms/${id}/questions`, { headers: H(MOD) })).json()).questions.length >= 0, true);
-    const q = (await (await fetch(`${B}/api/rooms/${id}/questions`, { headers: H(MOD) })).json()).questions[0];
+    const qres = await fetch(`${B}/api/rooms/${id}/questions`, { headers: H(MOD) }); assert.equal(qres.status, 200);
+    const q = (await qres.json()).questions[0]; assert.ok(q, 'the moderator key reads the questions');
     assert.equal((await act2({ type: 'questionStatus', id: q.id, status: 'shown' }, MOD)).status, 200);
     const closed = await fetch(`${B}/api/v1/rooms/${id}?view=control&key=${OP}`);
     assert.equal(closed.status, 403); assert.deepEqual(await closed.json(), { error: 'this key cannot open that screen', code: 'forbidden' });

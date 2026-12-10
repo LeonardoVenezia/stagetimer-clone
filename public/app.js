@@ -1,5 +1,6 @@
 import { display, fmt, parseDuration, plan, toCsv, parseCsv } from '/engine.js';
 import { LANGS, lang, initLang, setLang, t } from '/i18n.js';
+import { ROLES, KEY_FIELD } from '/roles.js';
 const $ = s => document.querySelector(s), app = $('#app');
 const parts = location.pathname.split('/').filter(Boolean); // r, id, view
 const qs = new URLSearchParams(location.search);
@@ -14,6 +15,8 @@ const opt = () => { const st = room?.style || {}, th = qs.get('theme') || st.the
 let room = null, offset = 0, pending = false;
 const now = () => Date.now() + offset;
 const act = action => fetch(`/api/rooms/${parts[1]}/action`, { method: 'POST', body: JSON.stringify({ key, action }) });
+// Panel text for the key of each role (roles.js decides which roles there are).
+const KEY_TEXT = { operator: ['opKey', 'opKeyD'], moderator: ['modKey', 'modKeyD'], read: ['readKey', 'readKeyD'] };
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const types = () => ({ countdown: t('tCountdown'), countup: t('tCountup'), clock: t('tClock') });
 
@@ -152,7 +155,8 @@ function render() {
         <div class="row"><button data-pw="reset">${t('pwReset')}</button></div><p class="hint">${t('pwResetH')}</p></details>
       <details class="card" data-k="api"><summary><b>${t('apiT')}</b> <span class="hint">${t('apiS')}</span></summary>
         <p class="hint">${t('apiHelp')}</p>
-        ${[['opKey', 'operatorKey', 'opKeyD', 'operator'], ['modKey', 'moderatorKey', 'modKeyD', 'moderator'], ['readKey', 'readKey', 'readKeyD', 'read']].map(([k, f, d, role]) => `<div class="share"><div><b>${t(k)}</b><div class="hint">${t(d)}</div><input readonly value="${esc(room[f] || '')}" onfocus="this.select()"></div><div class="sbtns"><button data-copy="${esc(room[f] || '')}">${t('copy')}</button><button data-pw="rotate" data-role="${role}">${t('rotateThis')}</button></div></div>`).join('')}
+        ${ROLES.filter(r => r !== 'control').map(role => { const [label, desc] = KEY_TEXT[role] || [role, role], v = room[KEY_FIELD[role]] || '';
+          return `<div class="share"><div><b>${t(label)}</b><div class="hint">${t(desc)}</div><input readonly value="${esc(v)}" onfocus="this.select()"></div><div class="sbtns"><button data-copy="${esc(v)}">${t('copy')}</button><button data-pw="rotate" data-role="${role}">${t('rotateThis')}</button></div></div>`; }).join('')}
         <div class="row"><a class="btn" href="/docs/api" target="_blank" rel="noopener">${t('apiDocs')}</a></div>
         <p class="hint">${t('apiCtl')}</p></details>
       <details class="card" data-k="guide"><summary><b>${t('howT')}</b> <span class="hint">${t('howS')}</span></summary>
