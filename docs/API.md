@@ -57,7 +57,7 @@ Answer `200`:
 }
 ```
 
-With the **control key or the operator key** the room also carries `screens`: how many screens are open right now, counted from the live connections, as `{"control":1,"operator":0,"stage":1,"agenda":0,"questions":0,"moderator":0}`. It answers "is the stage screen actually open?" before a show starts. It counts connections, not people, so a tab that lost the connection stops counting; a tab left open on another desk keeps counting. The audience screens never receive it.
+With the **control key or the operator key** the room also carries `screens`: how many screens are open right now, counted from the live connections, as `{"control":1,"operator":0,"stage":1,"agenda":0,"questions":0,"moderator":0}`. It answers "is the stage screen actually open?" before a show starts. It counts connections, not people, so a tab that lost the connection stops counting; a tab left open on another desk keeps counting. The number includes the connection asking, and the page subtracts its own screen from the list it draws, so a control panel with nothing else open reads `screens.control === 1` and still shows "no other screen is open". The audience screens never receive it.
 
 `current` is the timer on the stage right now, computed by the server. `phase` is `normal`, `yellow`, `red`, `overtime`, `clock` or `idle`. `remainingMs` is negative when over time. `current` is `null` when nothing was started. `duration` is in seconds.
 

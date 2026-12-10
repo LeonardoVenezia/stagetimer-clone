@@ -22,11 +22,16 @@ const readoutHtml = () => `<div class="readout"><span class="tod" id="tod">--:--
 const progHtml = () => `<div class="prog"><div id="pg" class="bar" style="width:0%"></div></div><div class="left" id="left"></div>`;
 // Who is actually watching: the server counts the live connections, so this says "the stage screen is open",
 // not "somebody has the link". Only the control panel and the operator screen get this.
+const SCREEN_NAMES = { control: 'control', operator: 'operator', output: 'stage', agenda: 'agenda', ask: 'questions', moderate: 'moderator' };
 const screensHtml = () => {
   const s = room.screens; if (!s) return '';
+  // The list is of OTHER screens: the one you are looking at is not news to you, and counting it would mean
+  // this line can never say "nothing else is open" on the operator screen, which is where that matters most.
+  const n = { ...s }, mine = SCREEN_NAMES[parts[2]];
+  if (mine && n[mine] > 0) n[mine]--;
   const items = [['stage', t('sStage')], ['agenda', t('sAgenda')], ['questions', t('sQuestions')], ['operator', t('sOperator')]];
-  const on = items.filter(([k]) => s[k] > 0);
-  return on.length ? `<div class="screens on">${t('screensOn')}: ${on.map(([k, l]) => `${l}${s[k] > 1 ? ' ×' + s[k] : ''}`).join(' · ')}</div>`
+  const on = items.filter(([k]) => n[k] > 0);
+  return on.length ? `<div class="screens on">${t('screensOn')}: ${on.map(([k, l]) => `${l}${n[k] > 1 ? ' ×' + n[k] : ''}`).join(' · ')}</div>`
     : `<div class="screens">${t('screensNone')}</div>`;
 };
 const bindOU = () => { const b = $('#ou'); if (b) b.onclick = () => { if (confirm(t('fixDelayAsk'))) act({ type: 'fixDelay' }); }; };

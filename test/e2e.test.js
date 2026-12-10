@@ -18,6 +18,31 @@ async function page(port, url) {
   return { ev, close: () => ws.close() };
 }
 
+test('the screens line lists the other screens, never the one you are looking at', { skip, timeout: 60000 }, async () => {
+  const sp = 3600 + Math.floor(Math.random() * 200), cp = sp + 400;
+  const srv = spawn('node', ['server.js'], { env: { ...process.env, PORT: sp, DATA_FILE: `/tmp/e2e-scr-${sp}.json` } });
+  await once(srv.stdout, 'data');
+  const br = spawn(chrome, ['--headless=new', '--no-sandbox', '--disable-gpu', `--remote-debugging-port=${cp}`, `--user-data-dir=/tmp/e2e-scr-${cp}`, 'about:blank'], { stdio: 'ignore' });
+  try {
+    for (let i = 0; i < 50; i++) { try { await fetch(`http://localhost:${cp}/json/version`); break; } catch { await sleep(200); } }
+    const { id, key } = await (await fetch(`http://localhost:${sp}/api/rooms`, { method: 'POST', body: '{}' })).json();
+    const { operatorKey } = (await (await fetch(`http://localhost:${sp}/api/v1/rooms/${id}`, { headers: { authorization: `Bearer ${key}` } })).json()).room;
+    const txt = p => p.ev(`document.querySelector('.screens')?.textContent || ''`);
+    const ctl = await page(cp, `http://localhost:${sp}/r/${id}/control?key=${key}`);
+    const op = await page(cp, `http://localhost:${sp}/r/${id}/operator?key=${operatorKey}`);
+    await sleep(1800);
+    assert.doesNotMatch(await txt(ctl), /control/, 'the control panel does not list itself');
+    assert.match(await txt(ctl), /operator/, 'the control panel sees the operator screen');
+    assert.doesNotMatch(await txt(op), /operator/, 'the operator screen does not list itself');
+    assert.equal(await txt(op), 'No other screen is open right now', 'and it can say that nothing else is open');
+    const out = await page(cp, `http://localhost:${sp}/r/${id}/output`);
+    await sleep(1800);
+    assert.match(await txt(op), /^Screens connected: stage$/, `the operator sees the stage and nothing else, got ${await txt(op)}`);
+    assert.match(await txt(ctl), /stage/, 'the control panel sees the stage too');
+    out.close(); op.close(); ctl.close();
+  } finally { br.kill(); srv.kill(); }
+});
+
 test('control page drives output page in a real browser', { skip, timeout: 60000 }, async () => {
   const sp = 3300 + Math.floor(Math.random() * 300), cp = sp + 400;
   const srv = spawn('node', ['server.js'], { env: { ...process.env, PORT: sp, DATA_FILE: `/tmp/e2e-${sp}.json` } });
