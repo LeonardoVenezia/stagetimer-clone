@@ -106,7 +106,11 @@ The matrix (which key opens which screen, which key may send which action) lives
 
 ## Known debt (before showing this live)
 
-- **The demo forgets everything when it sleeps.** The public demo runs on a free Render service: when it sleeps, the process restarts and every room, agenda, password and key in `data.json` is gone. For a live demo, the service going to sleep and taking the rooms with it is worse than any missing feature. A persistent disk or a small database is a hosting decision for Leo, not code; until then, create the demo room minutes before the show and keep the tab open.
+- **The demo sleeps after 15 minutes with no incoming requests, and that is the first thing to know about it.** The public demo runs on a free Render service: when it sleeps, the process restarts and every room, agenda, password and key in `data.json` is gone. What keeps it awake and what does not, measured on the live demo on 2026-12-10:
+  - **A screen that only listens does not keep it awake.** With only the stage screen open and nothing touched, the connection dropped at exactly 15 minutes 00 seconds, the room was gone, and the screen kept counting down with nothing on it to say it was dead. An open SSE connection is not activity.
+  - **The moderator screen does keep it awake.** It asks for questions every 3 seconds, and those requests count. With the stage screen and the moderator screen open and nothing touched for 20 minutes, the room survived, the clock was right, a message sent at minute 20 appeared on the stage screen, and an audience question appeared in the moderator screen in under 3 seconds. The only network event in those 20 minutes was a 4.4 second connection drop at 15:41 that the browser healed by itself.
+
+  So a live demo needs the moderator screen open, or the paid plan. The operator and control panels use the same feed and, reading the code, nothing in them polls; that is a reading, not a measurement, and it is the next thing to test. A persistent disk or a small database is a hosting decision for Leo, not code.
 - No password reset and no email verification yet: both need an email service, and there is no spending without Leo's OK.
 - Paddle is not connected. The plan limits (free: 1 active event and 3 connections; Pro: unlimited) are a proposal, not code.
 - Rooms, accounts and keys are two JSON files next to each other. That is fine for a demo and not for customers.
