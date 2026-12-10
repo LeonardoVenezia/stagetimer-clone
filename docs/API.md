@@ -88,6 +88,7 @@ curl -s -X POST -H "Authorization: Bearer $CTL" -d '{"type":"message","text":"2 
 | `fixDelay` | | Accept the delay: over/under goes back to zero and the planned times move by the same amount. | control, operator |
 | `message` | `text`, `color`, `flash`, `visible` | Show a message on the stage screen. | control |
 | `hideMessage` | | Hide the message. | control |
+| `blackout` | `on` (true or false), `show` (`black` or `clock`) | Put the stage screen in blackout, or take it out. No fields toggles; `show` alone changes what the stage shows while leaving the blackout as it is. The timer keeps running, so the clock is right when the screen comes back. | control, operator |
 | `addTimer` | `timer`: `{title, speaker, notes, duration (seconds), mode, linked}` | Add a talk at the end. | control |
 | `updateTimer` | `id`, any of `title`, `speaker`, `notes` (up to 500 characters, for the crew), `duration`, `mode` (`countdown`, `countup`, `clock`), `wrapYellow`, `wrapRed`, `linked` | Edit a talk. | control |
 | `deleteTimer` | `id` | Delete a talk or section. | control |
@@ -160,6 +161,16 @@ curl -s -H "Authorization: Bearer $CTL" "$BASE/api/rooms/$ROOM/questions"
 `GET $BASE/api/rooms/$ROOM/events?key=<read key>` is a Server-Sent Events stream. Each message is `data: {"room":{...},"now":...}` and arrives on every change. Use the `now` field to correct your clock against the server's.
 
 Open the stream with `&view=control` or `&view=operator` and the frames carry `screens`. A frame also goes out when a screen opens or closes, so the count on the control panel changes without waiting for the next action.
+
+## Blackout
+
+`{"type":"blackout"}` toggles the stage screen: it goes black and the timer, the title and any message are hidden. The run is untouched, so when the blackout ends the stage shows the time the talk really has left. `{"type":"blackout","show":"clock"}` (or `"black"`) chooses what the stage shows while it is dark, and `{"type":"blackout","on":false}` always takes it out.
+
+```bash
+curl -s -X POST -H "Authorization: Bearer $CTL" -d '{"type":"blackout","show":"clock"}' "$BASE/api/v1/rooms/$ROOM/actions"
+```
+
+The state of every screen carries `blackout: {"on":true,"show":"clock"}` so a screen that reconnects comes back dark instead of showing the timer to the room.
 
 ## Limits
 

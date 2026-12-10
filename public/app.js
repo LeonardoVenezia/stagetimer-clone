@@ -123,14 +123,17 @@ function render() {
   if (view !== 'output' && view !== 'agenda' && editing()) { pending = true; return; }
   pending = false;
   if (view === 'output') {
-    app.innerHTML = `<div class="out ${opt().theme} f-${opt().font}"><div id="big" class="big" style="font-size:${opt().size}vw"></div>${opt().title ? '<div id="ttl" class="ttl"></div>' : ''}${msgHtml()}</div>`;
+    const bl = room.blackout;
+    app.innerHTML = bl?.on
+      ? `<div class="out blackout">${bl.show === 'clock' ? '<div id="big" class="big bclock"></div>' : ''}</div>`
+      : `<div class="out ${opt().theme} f-${opt().font}"><div id="big" class="big" style="font-size:${opt().size}vw"></div>${opt().title ? '<div id="ttl" class="ttl"></div>' : ''}${msgHtml()}</div>`;
   } else if (view === 'operator') {
     if (!key) { app.innerHTML = `<main><h1>${t('notCtl')}</h1><p>${t('notCtlD')}</p></main>`; return; }
     const cur = room.run.timerId;
     app.innerHTML = `<header class="top"><b>Timedstage</b><span>${t('opT')}</span>${langSel()}</header><main class="op">
       <div id="status" class="status"></div>${readoutHtml()}<div id="big" class="big sm"></div><div id="curNotes" class="curnotes"></div>
       <div class="opbtns">${room.run.running ? `<button data-a="pause" class="primary">${t('pause')}</button>` : `<button data-a="start" class="primary">${t('start')}</button>`}<button data-a="next">${t('next')}</button></div>
-      <div class="opbtns small"><button data-a="prev">${t('prev')}</button><button data-a="adj" data-s="-60">${t('minus1')}</button><button data-a="adj" data-s="60">${t('plus1')}</button></div>${progHtml()}${screensHtml()}
+      <div class="opbtns small"><button data-a="prev">${t('prev')}</button><button data-a="adj" data-s="-60">${t('minus1')}</button><button data-a="adj" data-s="60">${t('plus1')}</button><button data-a="blackout" class="bo${room.blackout?.on ? ' on' : ''}">${room.blackout?.on ? t('blackoutOn') : t('blackout')}</button></div>${progHtml()}${screensHtml()}
       <ol class="agenda">${room.timers.map(x => x.heading ? `<li class="hd"><b>${esc(x.title)}</b></li>` : `<li class="${x.id === cur ? 'cur' : ''}" data-id="${x.id}"><div><b>${esc(x.title)}</b>${x.speaker ? ` <span class="sp">${esc(x.speaker)}</span>` : ''}</div><div class="row"><span class="dur">${durText(x.duration)}</span><button data-a="startid" aria-label="${t('runTalk')}">▶</button></div></li>`).join('')}</ol></main>`;
     bindLang(); bindOU();
     app.querySelectorAll('[data-a]').forEach(b => b.onclick = () => { const k = b.dataset.a, id = b.closest('[data-id]')?.dataset.id;
@@ -190,9 +193,11 @@ function render() {
         <div class="row ctl">
           ${running ? `<button data-a="pause" class="primary">${t('pause')}</button>` : `<button data-a="start" class="primary">${t('start')}</button>`}
           <button data-a="next">${t('next')}</button>
+          <button data-a="blackout" class="bo${room.blackout?.on ? ' on' : ''}">${room.blackout?.on ? t('blackoutOn') : t('blackout')}</button>
           <details class="menu" data-k="more"><summary class="btn">${t('more')}</summary><div class="pop">
             <button data-a="prev">${t('prev')}</button><button data-a="reset">${t('reset')}</button>
-            <button data-a="adj" data-s="60">${t('plus1')}</button><button data-a="adj" data-s="-60">${t('minus1')}</button></div></details>
+            <button data-a="adj" data-s="60">${t('plus1')}</button><button data-a="adj" data-s="-60">${t('minus1')}</button>
+            <label>${t('blackoutShow')}<select id="bshow"><option value="black"${room.blackout?.show !== 'clock' ? ' selected' : ''}>${t('blackoutBlack')}</option><option value="clock"${room.blackout?.show === 'clock' ? ' selected' : ''}>${t('blackoutClock')}</option></select></label></div></details>
         </div>
         ${progHtml()}${screensHtml()}
       </section>
@@ -278,6 +283,7 @@ let lastPhase = null;
 function beep(f, ms) { try { const c = beep.c ||= new AudioContext(); const o = c.createOscillator(); o.frequency.value = f; o.connect(c.destination); o.start(); o.stop(c.currentTime + ms / 1000); } catch {} }
 function tick() {
   const d = display(room, now()); const big = $('#big'); if (!big) return;
+  if (parts[2] === 'output' && room.blackout?.on) { big.textContent = room.blackout.show === 'clock' ? new Date(now()).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''; return; }
   const key2 = (d.timer?.id || '') + d.phase;
   if (parts[2] === 'output' && key2 !== lastPhase) { if (lastPhase !== null && d.running) { if (d.phase === 'red') beep(660, 200); if (d.phase === 'overtime') beep(440, 600); } lastPhase = key2; }
   big.textContent = timerText(d); big.className = 'big ' + (parts[2] === 'output' ? '' : 'sm ') + (d.phase || '');
@@ -317,6 +323,7 @@ function bindControls() {
     else { const pw = row.querySelector('input').value; if (pw.length < 4) { alert(t('pwShort')); return; } action = { type: 'setViewPassword', view: v, password: pw }; }
     const r = await act(action); if (!r.ok) alert((await r.json().catch(() => ({}))).error || 'Error'); });
   $('#startAt').onchange = e => act({ type: 'setStart', time: e.target.value });
+  if ($('#bshow')) $('#bshow').onchange = e => act({ type: 'blackout', show: e.target.value });
   $('#csvfile').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { const timers = parseCsv((await f.text()).replace(/^\ufeff/, '')); if (!timers.length) throw new Error('empty'); act({ type: 'importTimers', timers }); } catch { alert(t('csvBad')); } e.target.value = ''; };
   $('#name').onchange = e => act({ type: 'rename', name: e.target.value });
   app.querySelectorAll('[data-copy]').forEach(b => b.onclick = async () => {
@@ -343,6 +350,7 @@ function bindControls() {
       if (!v) act({ type: 'schedule', at: null }); else if (mm) { const d = new Date(now()); d.setHours(+mm[1], +mm[2], 0, 0); if (d.getTime() <= now()) d.setDate(d.getDate() + 1); act({ type: 'schedule', id, at: d.getTime() }); } else alert(t('schedBad')); }
     else if (a === 'show') act({ type: 'message', text: $('#mt').value, color: $('#mc').value, flash: $('#mf').checked, visible: true });
     else if (a === 'hide') act({ type: 'hideMessage' });
+    else if (a === 'blackout') act({ type: 'blackout' });
   });
   app.querySelectorAll('textarea[data-f=notes]').forEach(i => { i.oninput = () => growNotes(i); });
   app.querySelectorAll('[data-f]').forEach(i => i.onchange = () => {

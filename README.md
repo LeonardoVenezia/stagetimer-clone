@@ -17,6 +17,7 @@ Create a room on the home page. You get a private control link (with key) and pu
 - **Timing readout** (control panel and operator screen): time of day, Over/Under against the plan, planned end, estimated finish, and a room progress bar with the time left. Click the over/under to accept a delay: it goes back to zero and the planned times move with it.
 - Wrap-up colours (yellow/red), overtime flashing, beeps on the stage screen
 - "Screens connected": the control panel and the operator screen show which other screens are open right now (stage, agenda, questions, operator), so you know the stage screen is really up before the show starts. It counts live connections, not people: a tab that lost the connection stops counting, and one left open on another machine keeps counting. The screen you are looking at is never in its own list, so "no other screen is open right now" means exactly that.
+- Blackout: one button on the control panel and the operator screen turns the stage screen black for a break or a private moment (it can show the time of day instead). The timer keeps running, so the stage is right when it comes back
 - Messages to the stage (colour, flash, quick messages) and audience questions with a moderator screen
 - Per-screen passwords (stage, agenda, questions), stored as scrypt hashes, plus "ask for the password again on every device"
 - Stage screen look: theme, font, digit size, title; options in the link still override

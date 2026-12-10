@@ -25,6 +25,7 @@ test('every screen gets the shape it needs, and none of them gets a key', async 
     assert.equal(ctl.role, 'control');
     for (const f of ['id', 'name', 'timers', 'run', 'message', 'style', 'version', 'locked', 'readKey', 'operatorKey', 'moderatorKey', 'startAt', 'startShiftMs']) assert.ok(f in ctl, 'the control state carries ' + f);
     assert.equal(ctl.timers.length, 2); assert.equal(ctl.run.running, true); assert.deepEqual(ctl.locked, ['output']);
+    assert.deepEqual(ctl.blackout, { on: false, show: 'black' }, 'a room starts out of blackout');
     const noScreens = { control: 0, operator: 0, stage: 0, agenda: 0, questions: 0, moderator: 0 };
     assert.deepEqual(ctl.screens, noScreens, 'the control state counts the open screens, and nothing is open in this test');
     // operator: the talks and the run, never the keys
@@ -47,11 +48,20 @@ test('every screen gets the shape it needs, and none of them gets a key', async 
     // stage screen: the timer and the message, no keys
     const out = (await get('output', CTL)).room;
     assert.equal(out.timers.length, 2); for (const k of ['readKey', 'operatorKey', 'moderatorKey', 'screens']) assert.ok(!(k in out));
+    assert.deepEqual(out.blackout, { on: false, show: 'black' }, 'the stage screen knows the blackout state, so it comes back dark');
     // read key: the raw room, no keys anywhere in it
     const rd = (await get('full', READ)).room;
     assert.equal(rd.role, 'read'); assert.equal(rd.timers.length, 2);
     for (const k of [CTL, OP, MOD, READ]) assert.ok(!JSON.stringify(rd).includes(k), 'the read state must not contain a key');
     assert.ok(!('screens' in rd), 'the raw state does not tell a reader who else is watching');
+    // blackout reaches the stage state, and the audience screens stay clean of keys while carrying it
+    await act({ type: 'blackout', on: true, show: 'clock' });
+    const outB = (await get('output', CTL)).room;
+    assert.deepEqual(outB.blackout, { on: true, show: 'clock' }, 'the stage state carries the blackout that was set');
+    assert.equal(outB.run.running, true, 'a blackout does not stop the show');
+    assert.deepEqual((await get('agenda', READ)).room.blackout, { on: true, show: 'clock' }, 'the agenda knows it too');
+    await act({ type: 'blackout', on: false });
+
     // current is computed for the screens that show timing, and withheld from the moderator
     const cur = (await get('operator', OP)).current;
     assert.equal(cur.title, 'Apertura'); assert.equal(cur.running, true); assert.ok(cur.remainingMs > 0 && cur.remainingMs <= 300000);

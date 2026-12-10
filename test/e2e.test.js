@@ -18,6 +18,37 @@ async function page(port, url) {
   return { ev, close: () => ws.close() };
 }
 
+test('blackout turns the stage screen black and the show keeps running', { skip, timeout: 60000 }, async () => {
+  const sp = 3800 + Math.floor(Math.random() * 100), cp = sp + 400;
+  const srv = spawn('node', ['server.js'], { env: { ...process.env, PORT: sp, DATA_FILE: `/tmp/e2e-bo-${sp}.json` } });
+  await once(srv.stdout, 'data');
+  const br = spawn(chrome, ['--headless=new', '--no-sandbox', '--disable-gpu', `--remote-debugging-port=${cp}`, `--user-data-dir=/tmp/e2e-bo-${cp}`, 'about:blank'], { stdio: 'ignore' });
+  try {
+    for (let i = 0; i < 50; i++) { try { await fetch(`http://localhost:${cp}/json/version`); break; } catch { await sleep(200); } }
+    const { id, key } = await (await fetch(`http://localhost:${sp}/api/rooms`, { method: 'POST', body: '{}' })).json();
+    const ctl = await page(cp, `http://localhost:${sp}/r/${id}/control?key=${key}`);
+    const out = await page(cp, `http://localhost:${sp}/r/${id}/output`);
+    await sleep(1500);
+    await ctl.ev(`document.querySelector('button[data-a=start]').click()`);
+    await sleep(1200);
+    const before = await out.ev(`document.querySelector('#big').textContent`);
+    assert.match(before, /^0[45]:\d\d$/, 'the stage shows the countdown before the blackout');
+    await ctl.ev(`document.querySelector('button[data-a=blackout]').click()`);
+    await sleep(1200);
+    assert.equal(await out.ev(`!!document.querySelector('.out.blackout')`), true, 'the stage goes black');
+    assert.equal(await out.ev(`!!document.querySelector('#big')`), false, 'and the countdown is gone from the screen, not just hidden');
+    assert.equal(await out.ev(`document.body.innerText.trim()`), '', 'nothing of the talk is left on the screen');
+    assert.match(await ctl.ev(`document.querySelector('button[data-a=blackout]').textContent`), /on/i, 'the button says the blackout is on');
+    await sleep(2000);
+    await ctl.ev(`document.querySelector('button[data-a=blackout]').click()`);
+    await sleep(1200);
+    const after = await out.ev(`document.querySelector('#big')?.textContent || ''`);
+    assert.match(after, /^0[45]:\d\d$/, `the countdown is back, got ${after}`);
+    assert.notEqual(after, before, 'and it kept running while the screen was black');
+    out.close(); ctl.close();
+  } finally { br.kill(); srv.kill(); }
+});
+
 test('the screens line lists the other screens, never the one you are looking at', { skip, timeout: 60000 }, async () => {
   const sp = 3600 + Math.floor(Math.random() * 200), cp = sp + 400;
   const srv = spawn('node', ['server.js'], { env: { ...process.env, PORT: sp, DATA_FILE: `/tmp/e2e-scr-${sp}.json` } });

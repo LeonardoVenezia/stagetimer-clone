@@ -116,5 +116,9 @@ textarea{width:100%;padding:10px;font:inherit;background:#232731;color:#eee;bord
 .op .readout{font-size:.9em;margin-top:10px}
 .curnotes{font-size:.95em;color:#cfd6e2;background:#141a2a;border:1px solid #27407a;border-radius:10px;padding:10px 14px;margin:8px auto 4px;max-width:620px;text-align:left;white-space:pre-wrap}
 .agenda .note{color:#9aa1ad;font-size:.85em;margin-top:4px;white-space:pre-wrap}
+.out.blackout{background:#000;display:flex;align-items:center;justify-content:center}
+.out.blackout #big{font-size:min(13vw,24vh);white-space:nowrap}
+.bclock{color:#4b5162;font-variant-numeric:tabular-nums}
+button.bo.on{background:#3a1d22;border-color:#7d2f3a;color:#ffb3bd}
 .screens{font-size:.85em;color:#9aa1ad;text-align:center;margin:8px 0 2px}
 .screens.on{color:#5fd38d}

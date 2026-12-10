@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { newRoom, newTimer, apply, display, fmt, runInfo } from '../engine.js';
+import { newRoom, newTimer, apply, display, fmt, runInfo, publicRoom } from '../engine.js';
 
 const mk = () => { const r = newRoom('t'); apply(r, { type: 'addTimer', timer: { title: 'A', duration: 100 } }, 0); apply(r, { type: 'addTimer', timer: { title: 'B', duration: 50 } }, 0); return r; };
 
@@ -112,6 +112,25 @@ test('headings are skipped by start/next/prev, linked advance and have zero dura
   Object.assign(r.run, { startedAt: 3000, elapsedBase: 0, running: true });
   assert.equal(autoAdvance(r, 3000 + 61000), true); assert.equal(r.timers.find(t => t.id === r.run.timerId).title, 'B');
   assert.equal(plan(Object.assign(r, { startAt: '10:00' })).total, 120);
+});
+
+test('blackout: the stage goes dark and the run is untouched', () => {
+  const r = mk(); apply(r, { type: 'start' }, 0);
+  const before = display(r, 20000);
+  assert.deepEqual(r.blackout, { on: false, show: 'black' }, 'a new room is not in blackout');
+  apply(r, { type: 'blackout' }, 20000);
+  assert.equal(r.blackout.on, true, 'no `on` field toggles it');
+  const after = display(r, 20000);
+  assert.equal(after.remainingMs, before.remainingMs, 'the timer keeps running through a blackout');
+  assert.equal(after.running, true);
+  apply(r, { type: 'blackout', show: 'clock' }, 21000);
+  assert.deepEqual(r.blackout, { on: true, show: 'clock' }, 'the stage can show the time of day instead of black');
+  apply(r, { type: 'blackout', show: 'nonsense' }, 21000);
+  assert.equal(r.blackout.show, 'clock', 'an unknown mode is ignored, not stored');
+  apply(r, { type: 'blackout', on: false }, 22000);
+  assert.deepEqual(r.blackout, { on: false, show: 'clock' }, 'explicit false always takes it out, and keeps the mode');
+  assert.equal(display(r, 22000).remainingMs, 78000, 'and the clock is where it should be');
+  assert.deepEqual(publicRoom(newRoom('x')).blackout, { on: false, show: 'black' }, 'a room saved before blackout existed still reports one');
 });
 
 test('setStyle validates and is part of the public room', () => {

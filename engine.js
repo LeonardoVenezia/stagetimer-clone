@@ -10,6 +10,8 @@ export function newRoom(name = 'Untitled event') {
     // run state: which timer, whether running, and elapsed accounting
     run: { timerId: null, running: false, startedAt: 0, elapsedBase: 0 },
     message: { text: '', color: 'white', flash: false, visible: false },
+    // blackout: the stage screen goes dark (a break, a private moment). The timer keeps running.
+    blackout: { on: false, show: 'black' },
     version: 0,
   };
 }
@@ -93,6 +95,13 @@ export function apply(room, a, now = Date.now()) {
       text: String(a.text || '').slice(0, 300), color: ['white', 'green', 'red', 'yellow'].includes(a.color) ? a.color : 'white',
       flash: !!a.flash, visible: !!a.visible && !!a.text,
     }; break;
+    case 'blackout': { // the stage screen goes dark; the run is untouched, so the clock is right when it comes back
+      const b = room.blackout || { on: false, show: 'black' };
+      // `on` decides; a request that only changes what the stage shows leaves the blackout as it is; no fields toggles.
+      const on = a.on !== undefined ? !!a.on : a.show !== undefined ? b.on : !b.on;
+      room.blackout = { on, show: ['black', 'clock'].includes(a.show) ? a.show : b.show || 'black' };
+      break;
+    }
     case 'schedule': { // start timer `id` at absolute epoch ms `at` (null clears)
       if (a.at == null) { room.schedule = null; break; }
       if (!room.timers.some(t => t.id === a.id)) throw new Error('no such timer');
@@ -190,7 +199,7 @@ export function runInfo(room, now = Date.now()) {
   };
 }
 
-export const publicRoom = r => ({ style: r.style || {}, startAt: r.startAt || null, startShiftMs: r.startShiftMs || 0, schedule: r.schedule || null, id: r.id, name: r.name, timers: r.timers, run: r.run, message: r.message, version: r.version });
+export const publicRoom = r => ({ style: r.style || {}, startAt: r.startAt || null, startShiftMs: r.startShiftMs || 0, schedule: r.schedule || null, blackout: r.blackout || { on: false, show: 'black' }, id: r.id, name: r.name, timers: r.timers, run: r.run, message: r.message, version: r.version });
 
 // Linked timers: when a running countdown reaches zero and it is `linked`,
 // start the next timer at the exact moment the previous one ended (no drift).
