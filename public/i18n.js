@@ -43,6 +43,9 @@ const D = {
     qPending: 'Waiting', qDone: 'Handled', noQ: 'No questions yet. They show up here by themselves.', qShown: 'sent to stage', qDismissed: 'dismissed', dismiss: 'Dismiss', restore: 'Back to waiting',
     opT: 'Operator (private)', opD: 'Simple controls for whoever calls the show: Start, Next and the talk list. Keep this link private.',
     lookT: 'Stage screen look', lookS: 'Theme, font and digit size', theme: 'Theme', tDark: 'Dark', tLight: 'Light', tGreen: 'Green (for video mixers)', font: 'Font', fSans: 'Sans-serif', fMono: 'Monospace', fSerif: 'Serif', digits: 'Digit size', showTitle: 'Show the talk title', lookHint: 'Applies to the stage screen right away. Options typed in the link (?theme=) still win.',
+    pwT: 'Passwords', pwOn: 'some screens are protected', pwOff: 'all screens open', pwHelp: 'Protect each screen on its own. For example: password on the stage screen, agenda open for the audience. Screens that are already open keep working.',
+    pwProtd: 'protected', pwOpen: 'open', pwNew: 'New password', pwSet: 'Set', pwDel: 'Remove', pwShort: 'Use at least 4 characters.', pwReset: 'Ask for the password again on every device', pwResetH: 'Devices that already entered the password (or opened an unprotected screen) stay in. This signs all of them out.', pwResetAsk: 'Every open screen will ask for the password again, including a stage screen in the middle of a talk. Continue?',
+    pwProt: 'This page is protected', pwProtD: 'Enter the password the organizers gave you.', pwGo: 'Open', pwBad: 'Wrong password',
     newTalk: 'New talk', language: 'Language'
   },
   es: {
@@ -86,6 +89,9 @@ const D = {
     qPending: 'En espera', qDone: 'Atendidas', noQ: 'Todavía no hay preguntas. Aparecen acá solas.', qShown: 'enviada al escenario', qDismissed: 'descartada', dismiss: 'Descartar', restore: 'Volver a espera',
     opT: 'Operador (privado)', opD: 'Controles simples para quien dirige el show: Start, Siguiente y la lista de charlas. Mantené este link privado.',
     lookT: 'Aspecto de la pantalla del escenario', lookS: 'Tema, tipografía y tamaño de los números', theme: 'Tema', tDark: 'Oscuro', tLight: 'Claro', tGreen: 'Verde (para mezcladores de video)', font: 'Tipografía', fSans: 'Sans-serif', fMono: 'Monoespaciada', fSerif: 'Serif', digits: 'Tamaño de los números', showTitle: 'Mostrar el título de la charla', lookHint: 'Se aplica enseguida a la pantalla del escenario. Las opciones escritas en el link (?theme=) tienen prioridad.',
+    pwT: 'Contraseñas', pwOn: 'hay pantallas protegidas', pwOff: 'todas las pantallas abiertas', pwHelp: 'Protegé cada pantalla por separado. Por ejemplo: contraseña en la pantalla del escenario y la agenda abierta para el público. Las pantallas que ya están abiertas siguen funcionando.',
+    pwProtd: 'protegida', pwOpen: 'abierta', pwNew: 'Nueva contraseña', pwSet: 'Poner', pwDel: 'Quitar', pwShort: 'Usá al menos 4 caracteres.', pwReset: 'Pedir la contraseña de nuevo en todos los dispositivos', pwResetH: 'Los dispositivos que ya ingresaron la contraseña (o abrieron una pantalla sin protección) siguen adentro. Esto los saca a todos.', pwResetAsk: 'Todas las pantallas abiertas van a pedir la contraseña de nuevo, incluso un escenario en medio de una charla. ¿Continuar?',
+    pwProt: 'Esta página está protegida', pwProtD: 'Ingresá la contraseña que te dieron los organizadores.', pwGo: 'Abrir', pwBad: 'Contraseña incorrecta',
     newTalk: 'Nueva charla', language: 'Idioma'
   }
 };

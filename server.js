@@ -2,7 +2,8 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createAccounts } from './accounts.js';
+import crypto from 'node:crypto';
+import { createAccounts, hashPw, checkPw } from './accounts.js';
 import { newRoom, apply, publicRoom, newTimer, autoAdvance } from './engine.js';
 
 const dir = path.dirname(fileURLToPath(import.meta.url));
@@ -25,9 +26,52 @@ for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => { save(); account
 const clients = new Map();
 setInterval(() => { for (const r of rooms.values()) if (autoAdvance(r)) { dirty = true; broadcast(r); } }, 250).unref(); // roomId -> Set(res)
 const broadcast = room => {
-  const msg = `data: ${JSON.stringify({ room: publicRoom(room), now: Date.now() })}\n\n`;
-  for (const res of clients.get(room.id) || []) res.write(msg);
+  const cache = new Map();
+  for (const c of clients.get(room.id) || []) {
+    const k = c.full ? 'full' : c.view; if (!cache.has(k)) cache.set(k, `data: ${JSON.stringify({ room: stateFor(room, c.full ? 'full' : c.view), now: Date.now() })}\n\n`);
+    c.res.write(cache.get(k));
+  }
 };
+// --- Per-view access. Views: output (stage screen), agenda, ask. The control key opens everything.
+const VIEWS = ['output', 'agenda', 'ask'];
+const SECRET = (() => { const f = DATA + '.secret'; try { return fs.readFileSync(f, 'utf8'); } catch { const s = crypto.randomBytes(32).toString('hex'); try { fs.writeFileSync(f, s, { mode: 0o600 }); } catch {} return s; } })();
+const viewToken = (room, view) => crypto.createHmac('sha256', SECRET).update(`${room.id}|${view}|${room.viewEpoch || 0}`).digest('hex').slice(0, 32);
+const cookieOpts = req => `; Path=/; HttpOnly; SameSite=Lax; Max-Age=${30 * 86400}${req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : ''}`;
+const addCookie = (res, c) => { const p = res.getHeader('set-cookie'); res.setHeader('set-cookie', p ? [].concat(p, c) : c); };
+const keyOf = (req, url) => url.searchParams.get('key') || (req.headers.authorization || '').replace(/^Bearer\s+/i, '') || '';
+// Reduced state per view. The agenda never gets the countdown timing; the ask page only needs the name.
+function stateFor(room, view) {
+  const full = publicRoom(room);
+  if (view === 'full' || view === 'output') return { ...full, locked: view === 'full' ? Object.keys(room.passwords || {}) : undefined };
+  if (view === 'agenda') return { ...full, run: { ...full.run, startedAt: 0, elapsedBase: 0 }, schedule: null };
+  return { id: full.id, name: full.name, timers: [], run: full.run && { timerId: null, running: false, startedAt: 0, elapsedBase: 0 }, message: { text: '', color: 'white', flash: false, visible: false }, style: {}, version: 0 };
+}
+// -> { ok, full, view } ; ok=false with needsPassword when a cookie/password is missing
+function access(req, url, room, viewParam) {
+  if (keyOf(req, url) === room.key) return { ok: true, full: true };
+  const view = viewParam ?? url.searchParams.get('view');
+  const protectedAny = Object.keys(room.passwords || {}).length > 0;
+  if (!VIEWS.includes(view)) return protectedAny ? { ok: false } : { ok: true, full: false, view: 'output', legacy: true };
+  if (!room.passwords?.[view]) return { ok: true, full: false, view };
+  const ck = Object.fromEntries((req.headers.cookie || '').split(/;\s*/).filter(Boolean).map(c => { const i = c.indexOf('='); return [c.slice(0, i), c.slice(i + 1)]; }))[`va_${room.id}_${view}`];
+  const want = viewToken(room, view);
+  if (ck && ck.length === want.length && crypto.timingSafeEqual(Buffer.from(ck), Buffer.from(want))) return { ok: true, full: false, view };
+  return { ok: false, needsPassword: true, view };
+}
+const unlockAt = new Map();
+// Actions that need the server (hashing). Returns true when handled.
+function serverAction(room, a) {
+  if (a.type === 'setViewPassword') {
+    if (!VIEWS.includes(a.view)) throw new Error('bad view');
+    room.passwords ||= {};
+    if (!a.password) delete room.passwords[a.view];
+    else { if (typeof a.password !== 'string' || a.password.length < 4 || a.password.length > 100) throw new Error('Password must have 4 to 100 characters'); room.passwords[a.view] = hashPw(a.password); }
+    if (!Object.keys(room.passwords).length) delete room.passwords;
+    room.version++; return true;
+  }
+  if (a.type === 'resetViewers') { room.viewEpoch = (room.viewEpoch || 0) + 1; room.version++; return true; }
+  return false;
+}
 const json = (res, code, obj) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(JSON.stringify(obj)); };
 const body = req => new Promise((ok, no) => {
   let s = ''; req.on('data', c => { s += c; if (s.length > 1e5) { no(new Error('too large')); req.destroy(); } });
@@ -45,14 +89,24 @@ http.createServer(async (req, res) => {
   try {
     if ((m = p.match(/^\/api\/v1\/rooms\/(\w+)$/)) && req.method === 'GET') { // read-only public state
       const room = rooms.get(m[1]); if (!room) return json(res, 404, { error: 'not found' });
-      return json(res, 200, { room: publicRoom(room), now: Date.now() });
+      const ac = access(req, url, room); if (!ac.ok) return json(res, 401, { error: 'password required', needsPassword: !!ac.needsPassword, view: ac.view });
+      return json(res, 200, { room: stateFor(room, ac.full ? 'full' : ac.legacy ? 'output' : ac.view), now: Date.now() });
+    }
+    if ((m = p.match(/^\/api\/rooms\/(\w+)\/unlock$/)) && req.method === 'POST') {
+      const room = rooms.get(m[1]); if (!room) return json(res, 404, { error: 'not found' });
+      const b = await body(req); const view = b.view, ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress).split(',')[0].trim(), k = `${ip}|${room.id}`;
+      const f = unlockAt.get(k); if (f && f.n >= 10 && Date.now() < f.until) return json(res, 429, { error: 'Too many attempts. Try again in a few minutes.', code: 'rate' });
+      const h = VIEWS.includes(view) && room.passwords?.[view];
+      if (!h) return json(res, 400, { error: 'not protected' });
+      if (!checkPw(String(b.password || ''), h)) { unlockAt.set(k, { n: (f && Date.now() < f.until ? f.n : 0) + 1, until: Date.now() + 10 * 60e3 }); return json(res, 403, { error: 'Wrong password', code: 'bad' }); }
+      unlockAt.delete(k); addCookie(res, `va_${room.id}_${view}=${viewToken(room, view)}${cookieOpts(req)}`); return json(res, 200, { ok: true });
     }
     if ((m = p.match(/^\/api\/v1\/rooms\/(\w+)\/actions$/)) && req.method === 'POST') { // Bearer-token action API
       const room = rooms.get(m[1]); if (!room) return json(res, 404, { error: 'not found' });
       const tok = (req.headers.authorization || '').replace(/^Bearer\s+/i, '');
       if (tok !== room.key) return json(res, 401, { error: 'invalid token' });
       const b = await body(req);
-      try { apply(room, b); } catch (e) { return json(res, 400, { error: e.message }); }
+      try { serverAction(room, b) || apply(room, b); } catch (e) { return json(res, 400, { error: e.message }); }
       dirty = true; broadcast(room); return json(res, 200, { ok: true, room: publicRoom(room) });
     }
     if (p === '/api/signup' && req.method === 'POST' || p === '/api/login' && req.method === 'POST') {
@@ -73,10 +127,11 @@ http.createServer(async (req, res) => {
         const c = newRoom(`${r.name} (copy)`.slice(0, 120)); c.owner = u.id; c.startAt = r.startAt || null;
         c.timers = r.timers.map(t => newTimer({ ...t })); rooms.set(c.id, c); dirty = true; return json(res, 201, { id: c.id, key: c.key });
       }
-      if (req.method === 'DELETE') { rooms.delete(r.id); for (const c of clients.get(r.id) || []) c.end(); clients.delete(r.id); dirty = true; return json(res, 200, { ok: true }); }
+      if (req.method === 'DELETE') { rooms.delete(r.id); for (const c of clients.get(r.id) || []) c.res.end(); clients.delete(r.id); dirty = true; return json(res, 200, { ok: true }); }
     }
     if ((m = p.match(/^\/api\/rooms\/(\w+)\/ask$/)) && req.method === 'POST') { // audience question, no key
       const room = rooms.get(m[1]); if (!room) return json(res, 404, { error: 'not found' });
+      if (!access(req, url, room, 'ask').ok) return json(res, 401, { error: 'password required', needsPassword: true, view: 'ask' });
       const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress).split(',')[0].trim(), last = askAt.get(ip) || 0;
       if (Date.now() - last < 5000) return json(res, 429, { error: 'Wait a few seconds', code: 'rate' });
       const b = await body(req);
@@ -100,21 +155,24 @@ http.createServer(async (req, res) => {
     }
     if ((m = p.match(/^\/api\/rooms\/(\w+)\/events$/))) {
       const room = rooms.get(m[1]); if (!room) return json(res, 404, { error: 'not found' });
+      const ac = access(req, url, room); if (!ac.ok) return json(res, 401, { error: 'password required', needsPassword: !!ac.needsPassword, view: ac.view });
+      const client = { res, full: !!ac.full, view: ac.view || 'output' };
       res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive' });
-      res.write(`data: ${JSON.stringify({ room: publicRoom(room), now: Date.now() })}\n\n`);
+      res.write(`data: ${JSON.stringify({ room: stateFor(room, client.full ? 'full' : client.view), now: Date.now() })}\n\n`);
       if (!clients.has(room.id)) clients.set(room.id, new Set());
-      clients.get(room.id).add(res);
+      clients.get(room.id).add(client);
       const ka = setInterval(() => res.write(': ka\n\n'), 20000);
-      req.on('close', () => { clearInterval(ka); clients.get(room.id)?.delete(res); });
+      req.on('close', () => { clearInterval(ka); clients.get(room.id)?.delete(client); });
       return;
     }
     if ((m = p.match(/^\/api\/rooms\/(\w+)\/action$/)) && req.method === 'POST') {
       const room = rooms.get(m[1]); if (!room) return json(res, 404, { error: 'not found' });
       const b = await body(req);
       if (b.key !== room.key) return json(res, 403, { error: 'bad key' });
-      try { apply(room, b.action || {}); } catch (e) { return json(res, 400, { error: e.message }); }
+      try { serverAction(room, b.action || {}) || apply(room, b.action || {}); } catch (e) { return json(res, 400, { error: e.message }); }
       dirty = true; broadcast(room); return json(res, 200, { ok: true });
     }
+    if ((m = p.match(/^\/r\/(\w+)\/(output|agenda|ask)$/)) && rooms.has(m[1])) { const rm = rooms.get(m[1]); if (!rm.passwords?.[m[2]]) addCookie(res, `va_${rm.id}_${m[2]}=${viewToken(rm, m[2])}${cookieOpts(req)}`); }
     if (p === '/' || p === '/login' || p === '/dashboard' || /^\/r\/\w+\/(control|output|agenda|ask|moderate|operator)$/.test(p)) { res.writeHead(200, { 'content-type': MIME['.html'] }); return res.end(fs.readFileSync(path.join(dir, 'public/index.html'))); }
     const f = path.join(dir, 'public', path.basename(p));
     if (fs.existsSync(f) && fs.statSync(f).isFile()) { res.writeHead(200, { 'content-type': MIME[path.extname(f)] || 'application/octet-stream' }); return res.end(fs.readFileSync(f)); }

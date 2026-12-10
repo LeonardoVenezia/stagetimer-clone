@@ -64,3 +64,14 @@ Control panel, "Share screens", has two more links. **Audience questions** (`/r/
 ## Stage screen look
 
 Control panel, "Stage screen look": theme (dark, light, green for video mixers), font (sans, mono, serif), digit size and whether to show the talk title. Saved with the room and applied live. Options in the link (`?theme=`, `&size=`, `&title=0`) still override it, which is handy for a video mixer that needs its own look.
+
+## Passwords on screens
+
+Control panel, "Passwords": set a password per screen (stage screen, agenda, audience questions), independently. The usual setup is a password on the stage screen and the agenda left open for attendees.
+
+- Passwords are stored only as scrypt hashes and never go in a link. Wrong tries are limited (10 per 10 minutes per IP and room).
+- A device that enters the password gets a cookie for that screen. A device that opened a screen **while it had no password** also gets the cookie, so a stage screen already open when you add a password keeps working, including after a network drop and reconnect. Nothing is cut in the middle of a talk.
+- "Ask for the password again on every device" signs everyone out (and asks for confirmation, since it also affects a running stage screen).
+- Without a password the agenda is also reduced: it shows the talk list and which talk is current, but not the countdown timing. Control, operator and moderator links keep using the secret key.
+- A protected room's public read API (`/api/v1/rooms/<id>`) needs a view cookie or the key.
+- Cookies are signed with a secret in `<DATA_FILE>.secret` (created automatically). If that file is lost, protected screens ask for the password again.

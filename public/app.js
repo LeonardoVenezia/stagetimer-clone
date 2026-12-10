@@ -73,10 +73,12 @@ if (parts[0] === 'login') {
     location.href = `/r/${r.id}/control?key=${r.key}&welcome=1`;
   };
 } else {
-  fetch(`/api/v1/rooms/${parts[1]}`).then(r => r.json()).then(d => { if (d.room && !room) { offset = d.now - Date.now(); room = d.room; render(); } }).catch(() => {});
-  const es = new EventSource(`/api/rooms/${parts[1]}/events`);
-  es.onmessage = e => { const d = JSON.parse(e.data); offset = d.now - Date.now(); room = d.room; render(); };
-  setInterval(() => room && tick(), 200);
+  const vq = `?view=${['output', 'agenda', 'ask'].includes(parts[2]) ? parts[2] : 'full'}&key=${encodeURIComponent(key || '')}`;
+  const startEvents = () => { const es = new EventSource(`/api/rooms/${parts[1]}/events${vq}`); es.onmessage = e => { const d = JSON.parse(e.data); offset = d.now - Date.now(); room = d.room; render(); }; };
+  fetch(`/api/v1/rooms/${parts[1]}${vq}`).then(async r => { const d = await r.json().catch(() => ({}));
+    if (r.ok) { offset = d.now - Date.now(); room = d.room; render(); startEvents(); setInterval(() => room && tick(), 200); }
+    else if (d.needsPassword) pwForm(d.view);
+    else app.innerHTML = `<main><h1>${t('notCtl')}</h1><p>${t('notCtlD')}</p><p><a href="/">${t('goHome')}</a></p></main>`; }).catch(() => {});
   // never rebuild the page while the user is typing in a field
   document.addEventListener('focusout', () => setTimeout(() => { if (pending && !editing()) render(); }, 50));
 }
@@ -140,6 +142,11 @@ function render() {
         <label>${t('digits')}: <span id="lk-sv">${room.style?.size || 22}</span><input type="range" id="lk-size" min="10" max="40" value="${room.style?.size || 22}"></label>
         <label class="chk"><input type="checkbox" id="lk-title" ${room.style?.title === false ? '' : 'checked'}> ${t('showTitle')}</label></div>
         <p class="hint">${t('lookHint')}</p></details>
+      <details class="card" data-k="pw"><summary><b>${t('pwT')}</b> <span class="hint">${(room.locked || []).length ? t('pwOn') : t('pwOff')}</span></summary>
+        <p class="hint">${t('pwHelp')}</p>
+        ${[['output', 'stageScreen'], ['agenda', 'agenda'], ['ask', 'askT']].map(([v, k]) => `<div class="row pwrow" data-v="${v}"><b>${t(k)}</b><span class="hint">${(room.locked || []).includes(v) ? '🔒 ' + t('pwProtd') : t('pwOpen')}</span>
+          <input type="password" autocomplete="new-password" placeholder="${t('pwNew')}" aria-label="${t('pwNew')} (${t(k)})"><button data-pw="set">${t('pwSet')}</button>${(room.locked || []).includes(v) ? `<button data-pw="del">${t('pwDel')}</button>` : ''}</div>`).join('')}
+        <div class="row"><button data-pw="reset">${t('pwReset')}</button></div><p class="hint">${t('pwResetH')}</p></details>
       <details class="card" data-k="guide"><summary><b>${t('howT')}</b> <span class="hint">${t('howS')}</span></summary>
         <ol><li>${t('how1')}</li>
         <li>${t('how2')}</li>
@@ -192,6 +199,13 @@ function render() {
     bindControls(); bindLang();
   }
   tick();
+}
+function pwForm(view) {
+  app.innerHTML = `<header class="top"><b>Timedstage</b>${langSel()}</header><main class="auth"><h1>${t('pwProt')}</h1><p class="hint">${t('pwProtD')}</p>
+    <form id="pf"><label>${t('password')}<input type="password" name="password" autocomplete="off" required autofocus></label><p class="err" role="alert"></p><button class="cta" type="submit">${t('pwGo')}</button></form></main>`;
+  bindLang();
+  $('#pf').onsubmit = async e => { e.preventDefault(); const r = await fetch(`/api/rooms/${parts[1]}/unlock`, { method: 'POST', body: JSON.stringify({ view, password: e.target.password.value }) });
+    if (r.ok) location.reload(); else app.querySelector('.err').textContent = r.status === 429 ? t('err_rate') : t('pwBad'); };
 }
 function askView() {
   document.title = t('askT') + ' · ' + room.name;
@@ -247,6 +261,11 @@ function bindControls() {
   $('#lk-font').onchange = e => act({ type: 'setStyle', font: e.target.value });
   $('#lk-size').oninput = e => { $('#lk-sv').textContent = e.target.value; }; $('#lk-size').onchange = e => act({ type: 'setStyle', size: +e.target.value });
   $('#lk-title').onchange = e => act({ type: 'setStyle', title: e.target.checked });
+  app.querySelectorAll('[data-pw]').forEach(b => b.onclick = async () => { const row = b.closest('[data-v]'), v = row?.dataset.v, k = b.dataset.pw;
+    let action; if (k === 'reset') { if (!confirm(t('pwResetAsk'))) return; action = { type: 'resetViewers' }; }
+    else if (k === 'del') action = { type: 'setViewPassword', view: v, password: '' };
+    else { const pw = row.querySelector('input').value; if (pw.length < 4) { alert(t('pwShort')); return; } action = { type: 'setViewPassword', view: v, password: pw }; }
+    const r = await act(action); if (!r.ok) alert((await r.json().catch(() => ({}))).error || 'Error'); });
   $('#startAt').onchange = e => act({ type: 'setStart', time: e.target.value });
   $('#csvfile').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { const timers = parseCsv((await f.text()).replace(/^\ufeff/, '')); if (!timers.length) throw new Error('empty'); act({ type: 'importTimers', timers }); } catch { alert(t('csvBad')); } e.target.value = ''; };
   $('#name').onchange = e => act({ type: 'rename', name: e.target.value });

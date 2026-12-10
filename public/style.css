@@ -102,3 +102,4 @@ textarea{width:100%;padding:10px;font:inherit;background:#232731;color:#eee;bord
 .op{max-width:720px;text-align:center}.op .big{margin:8px 0}.opbtns{display:flex;gap:10px;justify-content:center;margin:12px 0}.opbtns button{flex:1;max-width:260px;padding:18px 10px;font-size:1.3em}.opbtns.small button{padding:10px;font-size:1em}.op .agenda{text-align:left;margin-top:22px}.op .agenda li button{padding:8px 14px}
 .look{display:flex;flex-wrap:wrap;gap:16px;margin:12px 0 4px}.look label{display:flex;flex-direction:column;gap:4px;color:#8b93a1;font-size:.9em}.look label.chk{flex-direction:row;align-items:center;color:inherit}
 .f-mono .big,.f-mono .ttl{font-family:ui-monospace,Menlo,Consolas,monospace}.f-serif .big,.f-serif .ttl{font-family:Georgia,'Times New Roman',serif}
+.pwrow{margin:8px 0;align-items:center}.pwrow b{min-width:140px}.pwrow input{width:160px}
