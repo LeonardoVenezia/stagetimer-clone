@@ -109,3 +109,9 @@ test('headings are skipped by start/next/prev, linked advance and have zero dura
   assert.equal(autoAdvance(r, 3000 + 61000), true); assert.equal(r.timers.find(t => t.id === r.run.timerId).title, 'B');
   assert.equal(plan(Object.assign(r, { startAt: '10:00' })).total, 120);
 });
+
+test('setStyle validates and is part of the public room', () => {
+  const r = newRoom(); apply(r, { type: 'setStyle', theme: 'green', size: 30, font: 'mono', title: false });
+  assert.deepEqual(r.style, { theme: 'green', size: 30, font: 'mono', title: false });
+  for (const bad of [{ theme: 'pink' }, { size: 5 }, { size: 99 }, { font: 'comic' }]) assert.throws(() => apply(r, { type: 'setStyle', ...bad }));
+});

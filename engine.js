@@ -108,6 +108,14 @@ export function apply(room, a, now = Date.now()) {
       break;
     }
     case 'clearQuestions': room.questions = (room.questions || []).filter(q => q.status === 'pending'); break;
+    case 'setStyle': { // look of the stage screen; the URL options (?theme= &size= &title=0) still override
+      const s = room.style ||= {};
+      if (a.theme !== undefined) { if (!['dark', 'light', 'green'].includes(a.theme)) throw new Error('bad theme'); s.theme = a.theme; }
+      if (a.size !== undefined) { const n = Math.round(+a.size); if (!(n >= 10 && n <= 40)) throw new Error('bad size'); s.size = n; }
+      if (a.title !== undefined) s.title = !!a.title;
+      if (a.font !== undefined) { if (!['sans', 'mono', 'serif'].includes(a.font)) throw new Error('bad font'); s.font = a.font; }
+      break;
+    }
     case 'addHeading': room.timers.push(newTimer({ title: String(a.title || 'Section').slice(0, 120), heading: true })); break;
     case 'importTimers': { // append many talks at once (CSV import)
       if (!Array.isArray(a.timers)) throw new Error('bad timers');
@@ -134,7 +142,7 @@ export function plan(room) {
   const rows = room.timers.map(t => { const r = { id: t.id, start: has ? f(c) : null, end: has ? f(c + t.duration) : null }; c += t.duration; total += t.duration; return r; });
   return { total, end: has ? f(c) : null, rows };
 }
-export const publicRoom = r => ({ startAt: r.startAt || null, schedule: r.schedule || null, id: r.id, name: r.name, timers: r.timers, run: r.run, message: r.message, version: r.version });
+export const publicRoom = r => ({ style: r.style || {}, startAt: r.startAt || null, schedule: r.schedule || null, id: r.id, name: r.name, timers: r.timers, run: r.run, message: r.message, version: r.version });
 
 // Linked timers: when a running countdown reaches zero and it is `linked`,
 // start the next timer at the exact moment the previous one ended (no drift).

@@ -42,6 +42,7 @@ const D = {
     askHint: 'Send a question to the organizers.', yourQ: 'Your question', yourName: 'Your name (optional)', sendQ: 'Send question', sentQ: 'Sent. Thank you!', err_q: 'Could not send. Check the text and try again.', err_rate2: 'Wait a few seconds before sending another.',
     qPending: 'Waiting', qDone: 'Handled', noQ: 'No questions yet. They show up here by themselves.', qShown: 'sent to stage', qDismissed: 'dismissed', dismiss: 'Dismiss', restore: 'Back to waiting',
     opT: 'Operator (private)', opD: 'Simple controls for whoever calls the show: Start, Next and the talk list. Keep this link private.',
+    lookT: 'Stage screen look', lookS: 'Theme, font and digit size', theme: 'Theme', tDark: 'Dark', tLight: 'Light', tGreen: 'Green (for video mixers)', font: 'Font', fSans: 'Sans-serif', fMono: 'Monospace', fSerif: 'Serif', digits: 'Digit size', showTitle: 'Show the talk title', lookHint: 'Applies to the stage screen right away. Options typed in the link (?theme=) still win.',
     newTalk: 'New talk', language: 'Language'
   },
   es: {
@@ -84,6 +85,7 @@ const D = {
     askHint: 'Mandá una pregunta a los organizadores.', yourQ: 'Tu pregunta', yourName: 'Tu nombre (opcional)', sendQ: 'Enviar pregunta', sentQ: '¡Enviada, gracias!', err_q: 'No se pudo enviar. Revisá el texto e intentá de nuevo.', err_rate2: 'Esperá unos segundos antes de mandar otra.',
     qPending: 'En espera', qDone: 'Atendidas', noQ: 'Todavía no hay preguntas. Aparecen acá solas.', qShown: 'enviada al escenario', qDismissed: 'descartada', dismiss: 'Descartar', restore: 'Volver a espera',
     opT: 'Operador (privado)', opD: 'Controles simples para quien dirige el show: Start, Siguiente y la lista de charlas. Mantené este link privado.',
+    lookT: 'Aspecto de la pantalla del escenario', lookS: 'Tema, tipografía y tamaño de los números', theme: 'Tema', tDark: 'Oscuro', tLight: 'Claro', tGreen: 'Verde (para mezcladores de video)', font: 'Tipografía', fSans: 'Sans-serif', fMono: 'Monoespaciada', fSerif: 'Serif', digits: 'Tamaño de los números', showTitle: 'Mostrar el título de la charla', lookHint: 'Se aplica enseguida a la pantalla del escenario. Las opciones escritas en el link (?theme=) tienen prioridad.',
     newTalk: 'Nueva charla', language: 'Idioma'
   }
 };

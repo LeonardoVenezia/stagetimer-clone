@@ -60,3 +60,7 @@ Control panel, "Share screens", has two more links. **Audience questions** (`/r/
 ## Operator view
 
 `/r/<id>/operator?key=...` is a simplified control page for whoever calls the show: big Pause/Start and Next, previous and ±1 minute, and the talk list with a play button on each. It uses the same secret key as the control page, so it is a simpler screen, not a lower permission level. Separate keys per role is a later item.
+
+## Stage screen look
+
+Control panel, "Stage screen look": theme (dark, light, green for video mixers), font (sans, mono, serif), digit size and whether to show the talk title. Saved with the room and applied live. Options in the link (`?theme=`, `&size=`, `&title=0`) still override it, which is handy for a video mixer that needs its own look.

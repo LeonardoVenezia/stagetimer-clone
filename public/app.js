@@ -8,8 +8,9 @@ initLang(qs);
 const langSel = () => `<select class="lang" aria-label="${t('language')}">${Object.entries(LANGS).map(([k, v]) => `<option value="${k}" ${k === lang ? 'selected' : ''}>${v}</option>`).join('')}</select>`;
 const bindLang = () => { const s = app.querySelector('.lang'); if (s) s.onchange = () => setLang(s.value); };
 // Output view options: ?theme=dark|light|green  &title=0 (hide title)  &size=10..100 (vw)
-const opt = { theme: ['light', 'green'].includes(qs.get('theme')) ? qs.get('theme') : 'dark', title: qs.get('title') !== '0',
-  size: Math.min(100, Math.max(10, +qs.get('size') || 22)) };
+const opt = () => { const st = room?.style || {}, th = qs.get('theme') || st.theme;
+  return { theme: ['light', 'green'].includes(th) ? th : 'dark', title: qs.has('title') ? qs.get('title') !== '0' : st.title !== false,
+    size: Math.min(100, Math.max(10, +qs.get('size') || st.size || 22)), font: st.font || 'sans' }; };
 let room = null, offset = 0, pending = false;
 const now = () => Date.now() + offset;
 const act = action => fetch(`/api/rooms/${parts[1]}/action`, { method: 'POST', body: JSON.stringify({ key, action }) });
@@ -96,7 +97,7 @@ function render() {
   if (view !== 'output' && view !== 'agenda' && editing()) { pending = true; return; }
   pending = false;
   if (view === 'output') {
-    app.innerHTML = `<div class="out ${opt.theme}"><div id="big" class="big" style="font-size:${opt.size}vw"></div>${opt.title ? '<div id="ttl" class="ttl"></div>' : ''}${msgHtml()}</div>`;
+    app.innerHTML = `<div class="out ${opt().theme} f-${opt().font}"><div id="big" class="big" style="font-size:${opt().size}vw"></div>${opt().title ? '<div id="ttl" class="ttl"></div>' : ''}${msgHtml()}</div>`;
   } else if (view === 'operator') {
     if (!key) { app.innerHTML = `<main><h1>${t('notCtl')}</h1><p>${t('notCtlD')}</p></main>`; return; }
     const cur = room.run.timerId;
@@ -133,6 +134,12 @@ function render() {
         ${link(t('ctlLink'), t('ctlD'), `${base}/control?key=${key}`, true)}
         <p class="hint">${t('opts')}: <code>?theme=light</code> or <code>?theme=green</code>, <code>&amp;title=0</code>, <code>&amp;size=30</code>.</p>
       </details>
+      <details class="card" data-k="look"><summary><b>${t('lookT')}</b> <span class="hint">${t('lookS')}</span></summary>
+        <div class="look"><label>${t('theme')}<select id="lk-theme">${[['dark', 'tDark'], ['light', 'tLight'], ['green', 'tGreen']].map(([v, k]) => `<option value="${v}" ${(room.style?.theme || 'dark') === v ? 'selected' : ''}>${t(k)}</option>`).join('')}</select></label>
+        <label>${t('font')}<select id="lk-font">${[['sans', 'fSans'], ['mono', 'fMono'], ['serif', 'fSerif']].map(([v, k]) => `<option value="${v}" ${(room.style?.font || 'sans') === v ? 'selected' : ''}>${t(k)}</option>`).join('')}</select></label>
+        <label>${t('digits')}: <span id="lk-sv">${room.style?.size || 22}</span><input type="range" id="lk-size" min="10" max="40" value="${room.style?.size || 22}"></label>
+        <label class="chk"><input type="checkbox" id="lk-title" ${room.style?.title === false ? '' : 'checked'}> ${t('showTitle')}</label></div>
+        <p class="hint">${t('lookHint')}</p></details>
       <details class="card" data-k="guide"><summary><b>${t('howT')}</b> <span class="hint">${t('howS')}</span></summary>
         <ol><li>${t('how1')}</li>
         <li>${t('how2')}</li>
@@ -221,7 +228,7 @@ function tick() {
   const key2 = (d.timer?.id || '') + d.phase;
   if (parts[2] === 'output' && key2 !== lastPhase) { if (lastPhase !== null && d.running) { if (d.phase === 'red') beep(660, 200); if (d.phase === 'overtime') beep(440, 600); } lastPhase = key2; }
   big.textContent = timerText(d); big.className = 'big ' + (parts[2] === 'output' ? '' : 'sm ') + (d.phase || '');
-  if (parts[2] === 'output') { document.body.className = opt.theme; big.style.fontSize = (d.phase === 'clock' || big.textContent.length > 5 ? opt.size * 0.62 : opt.size) + 'vw'; }
+  if (parts[2] === 'output') { const o = opt(); document.body.className = o.theme; big.style.fontSize = (d.phase === 'clock' || big.textContent.length > 5 ? o.size * 0.62 : o.size) + 'vw'; }
   const ttl = $('#ttl'); if (ttl) ttl.textContent = d.timer ? `${d.timer.title}${d.timer.speaker ? ' · ' + d.timer.speaker : ''}` : '';
   const s = $('#status'); if (s) s.innerHTML = !d.timer ? t('idle') :
     `${d.running ? `<span class="dot on"></span> ${t('running')}` : `<span class="dot"></span> ${t('paused')}`}: <b>${esc(d.timer.title)}</b>${d.timer.speaker ? ' · ' + esc(d.timer.speaker) : ''}` + (d.phase === 'overtime' ? ` <em class="now">${t('over')}</em>` : '');
@@ -236,6 +243,10 @@ document.addEventListener('keydown', e => {
   e.preventDefault();
 });
 function bindControls() {
+  $('#lk-theme').onchange = e => act({ type: 'setStyle', theme: e.target.value });
+  $('#lk-font').onchange = e => act({ type: 'setStyle', font: e.target.value });
+  $('#lk-size').oninput = e => { $('#lk-sv').textContent = e.target.value; }; $('#lk-size').onchange = e => act({ type: 'setStyle', size: +e.target.value });
+  $('#lk-title').onchange = e => act({ type: 'setStyle', title: e.target.checked });
   $('#startAt').onchange = e => act({ type: 'setStart', time: e.target.value });
   $('#csvfile').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { const timers = parseCsv((await f.text()).replace(/^\ufeff/, '')); if (!timers.length) throw new Error('empty'); act({ type: 'importTimers', timers }); } catch { alert(t('csvBad')); } e.target.value = ''; };
   $('#name').onchange = e => act({ type: 'rename', name: e.target.value });
