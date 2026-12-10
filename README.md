@@ -78,6 +78,16 @@ Control panel, "Share screens", has two more links. **Audience questions** (`/r/
 
 Control panel, "Stage screen look": theme (dark, light, green for video mixers), font (sans, mono, serif), digit size and whether to show the talk title. Saved with the room and applied live. Options in the link (`?theme=`, `&size=`, `&title=0`) still override it, which is handy for a video mixer that needs its own look.
 
+## When the connection dies
+
+Every screen keeps a live feed to the server. What happens when that feed breaks:
+
+- **Nothing for 2.5 seconds.** Most drops heal on their own, and the clock keeps running while the browser reconnects. During those seconds the stage screen shows nothing new; only the screens somebody is sitting at get a thin bar at the top.
+- **After 2.5 seconds the clock freezes** and the screen says the connection is gone. A frozen clock that looks alive is the worst thing a stage screen can do, so the stage says it out loud: a line of text at 5.5% of the screen width, which is about 90 mm tall on a 2.4 m screen and reads from 3 or 4 metres away. The dimmed number alone was not enough to tell somebody at the back of the room what happened. The bar at the top keeps the full sentence for whoever is at a laptop.
+- **When the feed comes back** the screen returns to the live state and the clock jumps to the right time, not to where it froze.
+- **If the room itself is gone** (for example the server restarted without its data) the screen says the room no longer exists, instead of counting down a show that is not there anymore.
+- **A blackout stays a blackout.** During a blackout the stage screen shows only what the blackout asks for; the link news is on the operator and control screens.
+
 ## Passwords on screens
 
 Control panel, "Passwords": set a password per screen (stage screen, agenda, audience questions), independently. The usual setup is a password on the stage screen and the agenda left open for attendees.

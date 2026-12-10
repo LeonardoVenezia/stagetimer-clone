@@ -20,6 +20,7 @@ const now = () => (link === 'lost' || link === 'closed') && frozenAt ? frozenAt 
 // A screen that keeps counting while the server is gone is lying to whoever is on stage. When the feed drops,
 // the number stops where it was, the screen says so, and it goes back on its own when the feed returns.
 const LINK_TEXT = { retrying: 'linkRetry', lost: 'linkLost', closed: 'linkClosed' };
+const LINK_BIG = { lost: 'stageLost', closed: 'stageClosed' };
 function setLink(s) {
   if (s === link) return;
   link = s; clearTimeout(graceTimer); graceTimer = null;
@@ -32,6 +33,12 @@ function drawLink() {
   document.body.dataset.link = link;
   document.body.classList.toggle('nolink', link === 'lost' || link === 'closed');
   let b = document.getElementById('linkbar');
+  // The stage screen is read from metres away, so the state also gets a line at title size there. The bar stays
+  // for the screens somebody is sitting at.
+  const lb = document.getElementById('linkbig');
+  // A blip inside the grace window stays a crew notice: the stage only speaks up once the timer has actually
+  // stopped, so a one-second reconnect never flashes a word in front of the room.
+  if (lb) lb.textContent = LINK_BIG[link] ? t(LINK_BIG[link]) : '';
   if (link === 'live') { if (b) b.remove(); return; }
   if (!b) { b = document.createElement('div'); b.id = 'linkbar'; b.setAttribute('role', 'status'); document.body.appendChild(b); }
   b.dataset.state = link;
@@ -170,8 +177,8 @@ function render() {
   if (view === 'output') {
     const bl = room.blackout;
     app.innerHTML = bl?.on
-      ? `<div class="out blackout">${bl.show === 'clock' ? '<div id="big" class="big bclock"></div>' : ''}</div>`
-      : `<div class="out ${opt().theme} f-${opt().font}"><div id="big" class="big" style="font-size:${opt().size}vw"></div>${opt().title ? '<div id="ttl" class="ttl"></div>' : ''}${msgHtml()}</div>`;
+      ? `<div class="out blackout">${bl.show === 'clock' ? '<div id="big" class="big bclock"></div>' : ''}</div>` // a blackout means blank: the operator screen carries the link news
+      : `<div class="out ${opt().theme} f-${opt().font}"><div id="big" class="big" style="font-size:${opt().size}vw"></div>${opt().title ? '<div id="ttl" class="ttl"></div>' : ''}<div id="linkbig" class="linkbig"></div>${msgHtml()}</div>`;
   } else if (view === 'operator') {
     if (!key) { app.innerHTML = `<main><h1>${t('notCtl')}</h1><p>${t('notCtlD')}</p></main>`; return; }
     const cur = room.run.timerId;

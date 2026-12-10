@@ -201,6 +201,12 @@ test('the stage screen says when the feed is gone, freezes the clock, and comes 
     assert.ok(['lost', 'closed'].includes(outState), `after the drop the screen is not live, got ${outState}`);
     const bar = await out.ev(`document.querySelector('#linkbar')?.textContent || ''`);
     assert.match(bar, /No connection/, `the stage screen says the connection is gone, got "${bar}"`);
+    // and it says it at a size that reads from the back of the room, not only in the thin bar
+    const bigLine = await out.ev(`document.querySelector('#linkbig')?.textContent || ''`);
+    assert.match(bigLine, /No connection/, `the stage screen says it in stage-size text, got "${bigLine}"`);
+    const sizes = await out.ev(`(() => { const a = getComputedStyle(document.querySelector('#linkbig')).fontSize;
+      const t = document.querySelector('#ttl'); return [parseFloat(a), t ? parseFloat(getComputedStyle(t).fontSize) : 0]; })()`);
+    assert.ok(sizes[0] > sizes[1], `the stage-size state is larger than the talk title, got ${JSON.stringify(sizes)}`);
     assert.equal(await out.ev(`!!document.querySelector('#linkbar')`), true, 'the operator screen says it too');
     assert.equal(await op.ev(`!!document.querySelector('#linkbar')`), true, 'operator screen');
     assert.equal(await mod.ev(`!!document.querySelector('#linkbar')`), true, 'moderator screen');
@@ -215,6 +221,7 @@ test('the stage screen says when the feed is gone, freezes the clock, and comes 
     for (let i = 0; i < 30; i++) { await sleep(500); if (await out.ev(`document.body.dataset.link`) === 'live') { back = i; break; } }
     assert.ok(back !== null, 'the screen reconnects on its own');
     assert.equal(await out.ev(`document.querySelector('#linkbar') === null`), true, 'and the warning goes away');
+    assert.equal(await out.ev(`document.querySelector('#linkbig')?.textContent || ''`), '', 'including the stage-size line');
     const d = await out.ev(`document.querySelector('#big').textContent`);
     assert.notEqual(d, c2, `the clock resyncs with the server instead of staying where it froze, got ${d}`);
     await sleep(1600);

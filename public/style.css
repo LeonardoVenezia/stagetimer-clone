@@ -126,6 +126,10 @@ button.bo.on{background:#3a1d22;border-color:#7d2f3a;color:#ffb3bd}
 .screens.on{color:#5fd38d}
 #linkbar{position:fixed;top:0;left:0;right:0;z-index:60;background:#5a1b22;color:#ffd7dc;border-bottom:1px solid #8a2a35;padding:8px 14px;font-size:.95em;text-align:center}
 #linkbar[data-state=retrying]{background:#3a3320;border-bottom-color:#6b5a2a;color:#f0dfae}
+/* Stage-size state: the same news as the bar, at a size that reads from the back of the room. */
+.linkbig{text-align:center;font-size:5.5vw;font-weight:700;line-height:1.1;margin-top:1vh;color:#ff8a95}
+.linkbig:empty{display:none}
+.out.light .linkbig{color:#a1121f}.out.green .linkbig{color:#400}
 body.nolink #big{opacity:.3}
 body.nolink .out{filter:saturate(.6)}
 body.nolink button[data-a]{opacity:.45;pointer-events:none}
