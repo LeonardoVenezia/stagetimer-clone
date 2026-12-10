@@ -5,7 +5,7 @@ export const id = (n = 4) => Array.from(globalThis.crypto.getRandomValues(new Ui
 
 export function newRoom(name = 'Untitled event') {
   return {
-    id: id(4), key: id(8), name,
+    id: id(4), key: id(8), operatorKey: id(8), moderatorKey: id(8), name,
     timers: [],
     // run state: which timer, whether running, and elapsed accounting
     run: { timerId: null, running: false, startedAt: 0, elapsedBase: 0 },
@@ -142,6 +142,13 @@ export function plan(room) {
   const rows = room.timers.map(t => { const r = { id: t.id, start: has ? f(c) : null, end: has ? f(c + t.duration) : null }; c += t.duration; total += t.duration; return r; });
   return { total, end: has ? f(c) : null, rows };
 }
+// Keys per role: the control key may send every action, the others only what their screen needs.
+export const ROLE_ACTIONS = {
+  operator: ['start', 'pause', 'reset', 'next', 'prev', 'adjust'],
+  moderator: ['questionStatus'],
+};
+export const can = (role, type) => role === 'control' || (ROLE_ACTIONS[role] || []).includes(type);
+
 export const publicRoom = r => ({ style: r.style || {}, startAt: r.startAt || null, schedule: r.schedule || null, id: r.id, name: r.name, timers: r.timers, run: r.run, message: r.message, version: r.version });
 
 // Linked timers: when a running countdown reaches zero and it is `linked`,

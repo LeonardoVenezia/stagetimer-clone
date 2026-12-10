@@ -40,6 +40,21 @@ test('API docs: every documented example works as written; read key cannot chang
     await act({ type: 'rotateReadKey' });
     assert.equal((await fetch(`${B}/api/v1/rooms/${id}`, { headers: H(READ) })).status === 200 && (await fetch(`${B}/api/v1/rooms/${id}`, { headers: H(READ) }).then(r => r.json())).room.readKey, undefined);
     const ctl2 = await (await fetch(`${B}/api/v1/rooms/${id}`, { headers: H(CTL) })).json(); assert.notEqual(ctl2.room.readKey, READ);
+    // role keys, exactly as docs/API.md shows them
+    const ctl3 = await (await fetch(`${B}/api/v1/rooms/${id}`, { headers: H(CTL) })).json();
+    const OP = ctl3.room.operatorKey, MOD = ctl3.room.moderatorKey;
+    const act2 = (b, k) => fetch(`${B}/api/v1/rooms/${id}/actions`, { method: 'POST', headers: H(k), body: JSON.stringify(b) });
+    assert.equal((await act2({ type: 'start' }, OP)).status, 200);
+    assert.equal((await act2({ type: 'next' }, OP)).status, 200);
+    const denied = await act2({ type: 'deleteTimer', id: ctl3.room.timers[0].id }, OP);
+    assert.equal(denied.status, 403); assert.deepEqual(await denied.json(), { error: 'this key cannot do that (needs the control key)', code: 'forbidden' });
+    assert.equal((await (await fetch(`${B}/api/rooms/${id}/questions`, { headers: H(MOD) })).json()).questions.length >= 0, true);
+    const q = (await (await fetch(`${B}/api/rooms/${id}/questions`, { headers: H(MOD) })).json()).questions[0];
+    assert.equal((await act2({ type: 'questionStatus', id: q.id, status: 'shown' }, MOD)).status, 200);
+    const closed = await fetch(`${B}/api/v1/rooms/${id}?view=control&key=${OP}`);
+    assert.equal(closed.status, 403); assert.deepEqual(await closed.json(), { error: 'this key cannot open that screen', code: 'forbidden' });
+    assert.equal((await act2({ type: 'rotateRoleKey', role: 'operator' }, CTL)).status, 200);
+    assert.equal((await act2({ type: 'start' }, OP)).status, 401);
     // docs served
     const d = await fetch(`${B}/docs/api`); assert.equal(d.status, 200); assert.match(await d.text(), /# Timedstage API/);
   } finally { p.kill(); }

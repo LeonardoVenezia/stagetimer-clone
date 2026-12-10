@@ -73,11 +73,14 @@ if (parts[0] === 'login') {
     location.href = `/r/${r.id}/control?key=${r.key}&welcome=1`;
   };
 } else {
-  const vq = `?view=${['output', 'agenda', 'ask'].includes(parts[2]) ? parts[2] : 'full'}&key=${encodeURIComponent(key || '')}`;
+  // Which screen this page is: the server decides what each key may open.
+  const pageView = { control: 'control', operator: 'operator', moderate: 'moderator', output: 'output', agenda: 'agenda', ask: 'ask' }[parts[2]] || 'full';
+  const vq = `?view=${pageView}&key=${encodeURIComponent(key || '')}`;
   const startEvents = () => { const es = new EventSource(`/api/rooms/${parts[1]}/events${vq}`); es.onmessage = e => { const d = JSON.parse(e.data); offset = d.now - Date.now(); room = d.room; render(); }; };
   fetch(`/api/v1/rooms/${parts[1]}${vq}`).then(async r => { const d = await r.json().catch(() => ({}));
     if (r.ok) { offset = d.now - Date.now(); room = d.room; render(); startEvents(); setInterval(() => room && tick(), 200); }
     else if (d.needsPassword) pwForm(d.view);
+    else if (r.status === 403) app.innerHTML = `<main><h1>${t('keyNotFor')}</h1><p>${t('keyNotForD')}</p><p><a href="/">${t('goHome')}</a></p></main>`;
     else app.innerHTML = `<main><h1>${t('notCtl')}</h1><p>${t('notCtlD')}</p><p><a href="/">${t('goHome')}</a></p></main>`; }).catch(() => {});
   // never rebuild the page while the user is typing in a field
   document.addEventListener('focusout', () => setTimeout(() => { if (pending && !editing()) render(); }, 50));
@@ -130,9 +133,9 @@ function render() {
       <details class="card" data-k="share"><summary><b>${t('shareT')}</b> <span class="hint">${t('shareS')}</span></summary>
         ${link(t('stageScreen'), t('stageD'), base + '/output')}
         ${link(t('agenda'), t('agendaD'), base + '/agenda')}
-        ${link(t('opT'), t('opD'), `${base}/operator?key=${key}`, true)}
+        ${link(t('opT'), t('opD'), `${base}/operator?key=${room.operatorKey}`, true)}
         ${link(t('askT'), t('askD'), base + '/ask')}
-        ${link(t('modT'), t('modD'), `${base}/moderate?key=${key}`, true)}
+        ${link(t('modT'), t('modD'), `${base}/moderate?key=${room.moderatorKey}`, true)}
         ${link(t('ctlLink'), t('ctlD'), `${base}/control?key=${key}`, true)}
         <p class="hint">${t('opts')}: <code>?theme=light</code> or <code>?theme=green</code>, <code>&amp;title=0</code>, <code>&amp;size=30</code>.</p>
       </details>
@@ -149,8 +152,8 @@ function render() {
         <div class="row"><button data-pw="reset">${t('pwReset')}</button></div><p class="hint">${t('pwResetH')}</p></details>
       <details class="card" data-k="api"><summary><b>${t('apiT')}</b> <span class="hint">${t('apiS')}</span></summary>
         <p class="hint">${t('apiHelp')}</p>
-        <div class="share"><div><b>${t('readKey')}</b><div class="hint">${t('readKeyD')}</div><input readonly value="${esc(room.readKey || '')}" onfocus="this.select()"></div><div class="sbtns"><button data-copy="${esc(room.readKey || '')}">${t('copy')}</button></div></div>
-        <div class="row"><button data-pw="rotateKey">${t('rotateKey')}</button><a class="btn" href="/docs/api" target="_blank" rel="noopener">${t('apiDocs')}</a></div>
+        ${[['opKey', 'operatorKey', 'opKeyD', 'operator'], ['modKey', 'moderatorKey', 'modKeyD', 'moderator'], ['readKey', 'readKey', 'readKeyD', 'read']].map(([k, f, d, role]) => `<div class="share"><div><b>${t(k)}</b><div class="hint">${t(d)}</div><input readonly value="${esc(room[f] || '')}" onfocus="this.select()"></div><div class="sbtns"><button data-copy="${esc(room[f] || '')}">${t('copy')}</button><button data-pw="rotate" data-role="${role}">${t('rotateThis')}</button></div></div>`).join('')}
+        <div class="row"><a class="btn" href="/docs/api" target="_blank" rel="noopener">${t('apiDocs')}</a></div>
         <p class="hint">${t('apiCtl')}</p></details>
       <details class="card" data-k="guide"><summary><b>${t('howT')}</b> <span class="hint">${t('howS')}</span></summary>
         <ol><li>${t('how1')}</li>
@@ -267,7 +270,7 @@ function bindControls() {
   $('#lk-size').oninput = e => { $('#lk-sv').textContent = e.target.value; }; $('#lk-size').onchange = e => act({ type: 'setStyle', size: +e.target.value });
   $('#lk-title').onchange = e => act({ type: 'setStyle', title: e.target.checked });
   app.querySelectorAll('[data-pw]').forEach(b => b.onclick = async () => { const row = b.closest('[data-v]'), v = row?.dataset.v, k = b.dataset.pw;
-    let action; if (k === 'rotateKey') { if (!confirm(t('rotateAsk'))) return; action = { type: 'rotateReadKey' }; } else if (k === 'reset') { if (!confirm(t('pwResetAsk'))) return; action = { type: 'resetViewers' }; }
+    let action; if (k === 'rotate') { if (!confirm(t('rotateRoleAsk'))) return; action = { type: 'rotateRoleKey', role: b.dataset.role }; } else if (k === 'reset') { if (!confirm(t('pwResetAsk'))) return; action = { type: 'resetViewers' }; }
     else if (k === 'del') action = { type: 'setViewPassword', view: v, password: '' };
     else { const pw = row.querySelector('input').value; if (pw.length < 4) { alert(t('pwShort')); return; } action = { type: 'setViewPassword', view: v, password: pw }; }
     const r = await act(action); if (!r.ok) alert((await r.json().catch(() => ({}))).error || 'Error'); });

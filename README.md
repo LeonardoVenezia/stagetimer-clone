@@ -61,7 +61,7 @@ Control panel, "Share screens", has two more links. **Audience questions** (`/r/
 
 ## Operator view
 
-`/r/<id>/operator?key=...` is a simplified control page for whoever calls the show: big Pause/Start and Next, previous and ±1 minute, and the talk list with a play button on each. It uses the same secret key as the control page, so it is a simpler screen, not a lower permission level. Separate keys per role is a later item.
+`/r/<id>/operator?key=...` is a simplified control page for whoever calls the show: big Pause/Start and Next, previous and ±1 minute, and the talk list with a play button on each. It has its own key (see "Keys per role"), so the person calling the show never needs the control key.
 
 ## Stage screen look
 
@@ -78,6 +78,19 @@ Control panel, "Passwords": set a password per screen (stage screen, agenda, aud
 - A protected room's public read API (`/api/v1/rooms/<id>`) needs a view cookie or the key.
 - Cookies are signed with a secret in `<DATA_FILE>.secret` (created automatically). If that file is lost, protected screens ask for the password again.
 
+## Keys per role
+
+A room has four keys, all in the control panel, section "API and keys", each with Copy and "New key":
+
+| Key | What it can do | Where it goes |
+| --- | --- | --- |
+| Control | Everything: run the show, edit the agenda, messages, passwords, keys. | Your own control link. |
+| Operator | Start, pause, next, previous, ±1 minute, restart. Cannot edit the agenda, send messages, change passwords or read the other keys. | `/r/<id>/operator?key=...` |
+| Moderator | Read the audience questions and mark them shown or dismissed. Cannot touch the timer. | `/r/<id>/moderate?key=...` |
+| Read | Read the room and the current timer. Nothing else. | `Authorization: Bearer ...` in the API. |
+
+Each key opens only its own screen: the operator key on the control panel gets "This key cannot open this page", the moderator key cannot open the operator screen, and none of them can see the others. "New key" replaces one role's key and the old one stops working, so a freelancer who leaves the crew can be cut off without changing anything else.
+
 ## API
 
-Full reference with copy-and-run examples: [docs/API.md](docs/API.md) (also served at `/docs/api`). Two keys per room: a **read key** (read the room and current timer only) and the **control key** (everything). Docker: the image now includes `accounts.js` and `docs/`.
+Full reference with copy-and-run examples: [docs/API.md](docs/API.md) (also served at `/docs/api`). Four keys per room (control, operator, moderator, read), documented with a "who can send what" column for every action. Docker: the image now includes `accounts.js` and `docs/`.

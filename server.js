@@ -4,7 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import crypto from 'node:crypto';
 import { createAccounts, hashPw, checkPw } from './accounts.js';
-import { newRoom, apply, publicRoom, newTimer, autoAdvance, display } from './engine.js';
+import { newRoom, apply, publicRoom, newTimer, autoAdvance, display, can } from './engine.js';
 
 const dir = path.dirname(fileURLToPath(import.meta.url));
 const DATA = process.env.DATA_FILE || path.join(dir, 'data.json');
@@ -14,6 +14,10 @@ try { for (const r of JSON.parse(fs.readFileSync(DATA, 'utf8'))) rooms.set(r.id,
 catch (e) { if (e.code !== 'ENOENT') console.error('could not load', DATA, e.message); }
 const accounts = createAccounts(DATA + '.users.json');
 let dirty = false;
+// Rooms created before role keys existed get theirs on the first load.
+for (const r of rooms.values()) if (!r.operatorKey || !r.moderatorKey) {
+  r.operatorKey ||= crypto.randomBytes(8).toString('hex'); r.moderatorKey ||= crypto.randomBytes(8).toString('hex'); dirty = true;
+}
 // Atomic save (write temp file, then rename) so a crash mid-write cannot corrupt data.json.
 function save() {
   if (!dirty) return;
@@ -28,39 +32,61 @@ setInterval(() => { for (const r of rooms.values()) if (autoAdvance(r)) { dirty 
 const broadcast = room => {
   const cache = new Map();
   for (const c of clients.get(room.id) || []) {
-    const k = c.control ? 'control' : c.full ? 'full' : c.view; if (!cache.has(k)) cache.set(k, `data: ${JSON.stringify({ room: stateFor(room, k), now: Date.now() })}\n\n`);
+    const k = c.kind + '|' + c.role; if (!cache.has(k)) cache.set(k, `data: ${JSON.stringify({ room: stateFor(room, c.kind, c.role), now: Date.now() })}\n\n`);
     c.res.write(cache.get(k));
   }
 };
-// --- Per-view access. Views: output (stage screen), agenda, ask. The control key opens everything.
+// --- Keys and roles. A room has four keys: control (everything), operator (run the show),
+// moderator (audience questions) and read (read only). Screen passwords are separate.
 const VIEWS = ['output', 'agenda', 'ask'];
 const SECRET = (() => { const f = DATA + '.secret'; try { return fs.readFileSync(f, 'utf8'); } catch { const s = crypto.randomBytes(32).toString('hex'); try { fs.writeFileSync(f, s, { mode: 0o600 }); } catch {} return s; } })();
 const viewToken = (room, view) => crypto.createHmac('sha256', SECRET).update(`${room.id}|${view}|${room.viewEpoch || 0}`).digest('hex').slice(0, 32);
 const cookieOpts = req => `; Path=/; HttpOnly; SameSite=Lax; Max-Age=${30 * 86400}${req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : ''}`;
 const addCookie = (res, c) => { const p = res.getHeader('set-cookie'); res.setHeader('set-cookie', p ? [].concat(p, c) : c); };
 const keyOf = (req, url) => url.searchParams.get('key') || (req.headers.authorization || '').replace(/^Bearer\s+/i, '') || '';
-// Reduced state per view. The agenda never gets the countdown timing; the ask page only needs the name.
-function stateFor(room, view) {
+// Which role a key belongs to, or null when it is not a key of this room.
+const roleForKey = (room, k) => !k ? null
+  : k === room.key ? 'control'
+  : room.operatorKey && k === room.operatorKey ? 'operator'
+  : room.moderatorKey && k === room.moderatorKey ? 'moderator'
+  : room.readKey && k === room.readKey ? 'read' : null;
+// Reduced state per view. The agenda never gets the countdown timing, the ask page only the name,
+// the moderator only the event name, and the control state is the only one that carries the keys.
+function stateFor(room, view, role = 'control') {
   const full = publicRoom(room);
-  if (view === 'control') return { ...full, locked: Object.keys(room.passwords || {}), readKey: room.readKey };
-  if (view === 'full') return { ...full, locked: Object.keys(room.passwords || {}) };
-  if (view === 'output') return full;
-  if (view === 'agenda') return { ...full, run: { ...full.run, startedAt: 0, elapsedBase: 0 }, schedule: null };
-  return { id: full.id, name: full.name, timers: [], run: full.run && { timerId: null, running: false, startedAt: 0, elapsedBase: 0 }, message: { text: '', color: 'white', flash: false, visible: false }, style: {}, version: 0 };
+  if (view === 'control') return { ...full, role, locked: Object.keys(room.passwords || {}), readKey: room.readKey, operatorKey: room.operatorKey, moderatorKey: room.moderatorKey };
+  if (view === 'full') return { ...full, role, locked: Object.keys(room.passwords || {}) };
+  if (view === 'moderator') return { id: full.id, name: full.name, role };
+  if (view === 'output') return { ...full, role };
+  if (view === 'agenda') return { ...full, role, run: { ...full.run, startedAt: 0, elapsedBase: 0 }, schedule: null };
+  return { id: full.id, name: full.name, role, timers: [], run: full.run && { timerId: null, running: false, startedAt: 0, elapsedBase: 0 }, message: { text: '', color: 'white', flash: false, visible: false }, style: {}, version: 0 };
 }
-// -> { ok, full, view } ; ok=false with needsPassword when a cookie/password is missing
+// -> { ok, role, view? } ; ok=false with needsPassword when a cookie/password is missing
 function access(req, url, room, viewParam) {
-  const k = keyOf(req, url);
-  if (k === room.key) { if (!room.readKey) { room.readKey = crypto.randomBytes(12).toString('hex'); dirty = true; } return { ok: true, full: true, control: true }; }
-  if (room.readKey && k === room.readKey) return { ok: true, full: true };
+  const role = roleForKey(room, keyOf(req, url));
+  if (role === 'control') { if (!room.readKey) { room.readKey = crypto.randomBytes(12).toString('hex'); dirty = true; } return { ok: true, role, full: true, control: true }; }
+  if (role === 'operator' || role === 'read') return { ok: true, role, full: true };
+  if (role === 'moderator') return { ok: true, role, full: false };
   const view = viewParam ?? url.searchParams.get('view');
   const protectedAny = Object.keys(room.passwords || {}).length > 0;
-  if (!VIEWS.includes(view)) return protectedAny ? { ok: false } : { ok: true, full: false, view: 'output', legacy: true };
-  if (!room.passwords?.[view]) return { ok: true, full: false, view };
+  if (!VIEWS.includes(view)) return protectedAny ? { ok: false } : { ok: true, role: 'view', full: false, view: 'output', legacy: true };
+  if (!room.passwords?.[view]) return { ok: true, role: 'view', full: false, view };
   const ck = Object.fromEntries((req.headers.cookie || '').split(/;\s*/).filter(Boolean).map(c => { const i = c.indexOf('='); return [c.slice(0, i), c.slice(i + 1)]; }))[`va_${room.id}_${view}`];
   const want = viewToken(room, view);
-  if (ck && ck.length === want.length && crypto.timingSafeEqual(Buffer.from(ck), Buffer.from(want))) return { ok: true, full: false, view };
+  if (ck && ck.length === want.length && crypto.timingSafeEqual(Buffer.from(ck), Buffer.from(want))) return { ok: true, role: 'view', full: false, view };
   return { ok: false, needsPassword: true, view };
+}
+// The state a request may see: role keys open their own screens, password access keeps its view.
+const kindFor = ac => ac.role === 'control' ? 'control' : ac.role === 'moderator' ? 'moderator' : ac.role === 'view' ? (ac.legacy ? 'output' : ac.view) : 'full';
+function stateForAccess(room, ac, want) {
+  if (ac.role === 'view') return stateFor(room, kindFor(ac), 'view');
+  const v = want || (ac.role === 'control' ? 'control' : 'full');
+  if (v === 'control') return ac.role === 'control' ? stateFor(room, 'control', 'control') : null;
+  if (v === 'moderator') return ac.role === 'control' || ac.role === 'moderator' ? stateFor(room, 'moderator', ac.role) : null;
+  if (v === 'operator') return ac.role === 'control' || ac.role === 'operator' ? stateFor(room, 'full', ac.role) : null;
+  if (v === 'full') return ac.role === 'moderator' ? null : stateFor(room, 'full', ac.role);
+  if (VIEWS.includes(v)) return stateFor(room, v, ac.role);
+  return null;
 }
 const unlockAt = new Map();
 // Actions that need the server (hashing). Returns true when handled.
@@ -74,8 +100,21 @@ function serverAction(room, a) {
     room.version++; return true;
   }
   if (a.type === 'rotateReadKey') { room.readKey = crypto.randomBytes(12).toString('hex'); room.version++; return true; }
+  if (a.type === 'rotateRoleKey') { // new key for one role; whoever holds the old one loses access
+    if (!['read', 'operator', 'moderator'].includes(a.role)) throw new Error('bad role');
+    if (a.role === 'read') room.readKey = crypto.randomBytes(12).toString('hex');
+    else room[a.role + 'Key'] = crypto.randomBytes(8).toString('hex');
+    room.version++; return true;
+  }
   if (a.type === 'resetViewers') { room.viewEpoch = (room.viewEpoch || 0) + 1; room.version++; return true; }
   return false;
+}
+// Enforce the role, then run the action. Returns {code, body} when refused or invalid, null when done.
+function runAction(room, role, a) {
+  if (role === 'read') return { code: 401, body: { error: 'this token is read-only', code: 'unauthorized' } };
+  if (!can(role, a.type)) return { code: 403, body: { error: 'this key cannot do that (needs the control key)', code: 'forbidden' } };
+  try { serverAction(room, a) || apply(room, a); } catch (e) { return { code: 400, body: { error: e.message } }; }
+  dirty = true; broadcast(room); return null;
 }
 const json = (res, code, obj) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(JSON.stringify(obj)); };
 const body = req => new Promise((ok, no) => {
@@ -95,8 +134,11 @@ http.createServer(async (req, res) => {
     if ((m = p.match(/^\/api\/v1\/rooms\/(\w+)$/)) && req.method === 'GET') { // read-only public state
       const room = rooms.get(m[1]); if (!room) return json(res, 404, { error: 'not found' });
       const ac = access(req, url, room); if (!ac.ok) return json(res, 401, { error: 'password required', needsPassword: !!ac.needsPassword, view: ac.view });
-      const st = stateFor(room, ac.control ? 'control' : ac.full ? 'full' : ac.legacy ? 'output' : ac.view), out = { room: st, now: Date.now() };
-      if (ac.full || ac.legacy || ac.view === 'output') { const d = display(room, out.now); out.current = d.timer ? { timerId: d.timer.id, title: d.timer.title, speaker: d.timer.speaker, running: room.run.running, phase: d.phase, remainingMs: d.remainingMs } : null; }
+      const st = stateForAccess(room, ac, url.searchParams.get('view'));
+      if (!st) return json(res, 403, { error: 'this key cannot open that screen', code: 'forbidden' });
+      const out = { room: st, now: Date.now() };
+      const timing = ac.legacy || (ac.role === 'view' && ac.view === 'output') || ['control', 'operator', 'read'].includes(ac.role);
+      if (timing && st.run) { const d = display(room, out.now); out.current = d.timer ? { timerId: d.timer.id, title: d.timer.title, speaker: d.timer.speaker, running: room.run.running, phase: d.phase, remainingMs: d.remainingMs } : null; }
       return json(res, 200, out);
     }
     if ((m = p.match(/^\/api\/rooms\/(\w+)\/unlock$/)) && req.method === 'POST') {
@@ -110,11 +152,11 @@ http.createServer(async (req, res) => {
     }
     if ((m = p.match(/^\/api\/v1\/rooms\/(\w+)\/actions$/)) && req.method === 'POST') { // Bearer-token action API
       const room = rooms.get(m[1]); if (!room) return json(res, 404, { error: 'not found' });
-      const tok = (req.headers.authorization || '').replace(/^Bearer\s+/i, '');
-      if (tok !== room.key) return json(res, 401, { error: room.readKey && tok === room.readKey ? 'this token is read-only' : 'invalid token', code: 'unauthorized' });
+      const role = roleForKey(room, (req.headers.authorization || '').replace(/^Bearer\s+/i, ''));
+      if (!role) return json(res, 401, { error: 'invalid token', code: 'unauthorized' });
       const b = await body(req);
-      try { serverAction(room, b) || apply(room, b); } catch (e) { return json(res, 400, { error: e.message }); }
-      dirty = true; broadcast(room); return json(res, 200, { ok: true, room: publicRoom(room) });
+      const bad = runAction(room, role, b); if (bad) return json(res, bad.code, bad.body);
+      return json(res, 200, { ok: true, room: publicRoom(room) });
     }
     if (p === '/api/signup' && req.method === 'POST' || p === '/api/login' && req.method === 'POST') {
       const b = await body(req);
@@ -147,7 +189,8 @@ http.createServer(async (req, res) => {
     }
     if ((m = p.match(/^\/api\/rooms\/(\w+)\/questions$/)) && req.method === 'GET') {
       const room = rooms.get(m[1]); if (!room) return json(res, 404, { error: 'not found' });
-      if (keyOf(req, url) !== room.key) return json(res, 403, { error: 'bad key', code: 'forbidden' });
+      const role = roleForKey(room, keyOf(req, url)); // the moderator key is the point of this endpoint
+      if (role !== 'control' && role !== 'moderator') return json(res, 403, { error: 'bad key', code: 'forbidden' });
       return json(res, 200, { name: room.name, questions: room.questions || [] });
     }
     if (p === '/docs/api') { res.writeHead(200, { 'content-type': 'text/markdown; charset=utf-8' }); return res.end(fs.readFileSync(path.join(dir, 'docs/API.md'))); }
@@ -164,9 +207,11 @@ http.createServer(async (req, res) => {
     if ((m = p.match(/^\/api\/rooms\/(\w+)\/events$/))) {
       const room = rooms.get(m[1]); if (!room) return json(res, 404, { error: 'not found' });
       const ac = access(req, url, room); if (!ac.ok) return json(res, 401, { error: 'password required', needsPassword: !!ac.needsPassword, view: ac.view });
-      const client = { res, full: !!ac.full, control: !!ac.control, view: ac.view || 'output' };
+      const st = stateForAccess(room, ac, url.searchParams.get('view'));
+      if (!st) return json(res, 403, { error: 'this key cannot open that screen', code: 'forbidden' });
+      const client = { res, kind: kindFor(ac), role: ac.role || 'view' };
       res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive' });
-      res.write(`data: ${JSON.stringify({ room: stateFor(room, client.control ? 'control' : client.full ? 'full' : client.view), now: Date.now() })}\n\n`);
+      res.write(`data: ${JSON.stringify({ room: st, now: Date.now() })}\n\n`);
       if (!clients.has(room.id)) clients.set(room.id, new Set());
       clients.get(room.id).add(client);
       const ka = setInterval(() => res.write(': ka\n\n'), 20000);
@@ -176,9 +221,9 @@ http.createServer(async (req, res) => {
     if ((m = p.match(/^\/api\/rooms\/(\w+)\/action$/)) && req.method === 'POST') {
       const room = rooms.get(m[1]); if (!room) return json(res, 404, { error: 'not found' });
       const b = await body(req);
-      if (b.key !== room.key) return json(res, 403, { error: 'bad key' });
-      try { serverAction(room, b.action || {}) || apply(room, b.action || {}); } catch (e) { return json(res, 400, { error: e.message }); }
-      dirty = true; broadcast(room); return json(res, 200, { ok: true });
+      const role = roleForKey(room, b.key); if (!role) return json(res, 403, { error: 'bad key' });
+      const bad = runAction(room, role, b.action || {}); if (bad) return json(res, bad.code, bad.body);
+      return json(res, 200, { ok: true });
     }
     if ((m = p.match(/^\/r\/(\w+)\/(output|agenda|ask)$/)) && rooms.has(m[1])) { const rm = rooms.get(m[1]); if (!rm.passwords?.[m[2]]) addCookie(res, `va_${rm.id}_${m[2]}=${viewToken(rm, m[2])}${cookieOpts(req)}`); }
     if (p === '/' || p === '/login' || p === '/dashboard' || /^\/r\/\w+\/(control|output|agenda|ask|moderate|operator)$/.test(p)) { res.writeHead(200, { 'content-type': MIME['.html'] }); return res.end(fs.readFileSync(path.join(dir, 'public/index.html'))); }

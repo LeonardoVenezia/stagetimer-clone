@@ -4,27 +4,40 @@ Control and read a room from scripts, Bitfocus Companion, vMix or anything that 
 Base URL: your server, for example `https://timedstage.onrender.com`. Below it is `$BASE`.
 All bodies and answers are JSON. Times are in milliseconds since 1970 unless a name says otherwise.
 
-## The two keys of a room
+## The keys of a room
 
-Find both in the control panel, section "API".
+A room has four keys. Find all of them in the control panel, section "API and keys".
 
 | Key | Can do | Send as |
 | --- | --- | --- |
+| **Control key** (the `key=` in your control link) | Everything: run the show, edit the agenda, messages, passwords, keys. | `Authorization: Bearer <control key>` |
+| **Operator key** | Run the show: `start`, `pause`, `reset`, `next`, `prev`, `adjust`. Nothing else. | `Authorization: Bearer <operator key>` |
+| **Moderator key** | Read the audience questions and set their status (`questionStatus`). Cannot touch the timer. | `Authorization: Bearer <moderator key>` |
 | **Read key** | Read the room and the current timer. Nothing else. | `Authorization: Bearer <read key>` |
-| **Control key** (the `key=` in your control link) | Everything, including start and stop. | `Authorization: Bearer <control key>` |
 
-A read key cannot start, stop, edit or delete anything. Use it for dashboards and displays. Keep the control key private. "Rotate read key" in the panel replaces the read key at any time.
+Give each person the smallest key that does their job: the operator for whoever calls the show, the moderator for whoever filters the audience questions, the read key for a dashboard. None of them can do what the control key does. A key only opens its own screen:
+
+| `?view=` | Control key | Operator key | Moderator key | Read key |
+| --- | --- | --- | --- | --- |
+| `control` (panel, with the keys) | yes | no | no | no |
+| `operator` (start, next, talk list) | yes | yes | no | no |
+| `moderator` (event name and questions) | yes | no | yes | no |
+| `output`, `agenda`, `ask` (the public screens) | yes | yes | yes | yes |
+
+"New key" in the panel replaces one role's key: whoever had the old one loses access, the others keep working. `rotateRoleKey` does the same from the API.
 
 ```bash
 BASE=http://localhost:3000
 ROOM=your_room_id        # the id in /r/<id>/control
-READ=your_read_key
 CTL=your_control_key
+OP=your_operator_key
+MOD=your_moderator_key
+READ=your_read_key
 ```
 
 ## Read the room
 
-`GET $BASE/api/v1/rooms/$ROOM`  with the read key or the control key.
+`GET $BASE/api/v1/rooms/$ROOM`  with the read key, the operator key or the control key.
 
 ```bash
 curl -s -H "Authorization: Bearer $READ" "$BASE/api/v1/rooms/$ROOM"
@@ -62,29 +75,46 @@ curl -s -X POST -H "Authorization: Bearer $CTL" -d '{"type":"next"}' "$BASE/api/
 curl -s -X POST -H "Authorization: Bearer $CTL" -d '{"type":"message","text":"2 minutes left","color":"yellow","flash":false,"visible":true}' "$BASE/api/v1/rooms/$ROOM/actions"
 ```
 
-| `type` | Other fields | What it does |
-| --- | --- | --- |
-| `start` | `id` (optional talk id) | Start or resume. |
-| `pause` | | Pause the running timer. |
-| `reset` | | Restart the current talk from the beginning, paused. |
-| `next`, `prev` | | Go to the next or previous talk (section headings are skipped) and run it. |
-| `adjust` | `seconds` (number, may be negative) | Add or remove time on the current talk. |
-| `message` | `text`, `color`, `flash`, `visible` | Show a message on the stage screen. |
-| `hideMessage` | | Hide the message. |
-| `addTimer` | `timer`: `{title, speaker, duration (seconds), mode, linked}` | Add a talk at the end. |
-| `updateTimer` | `id`, any of `title`, `speaker`, `duration`, `mode` (`countdown`, `countup`, `clock`), `wrapYellow`, `wrapRed`, `linked` | Edit a talk. |
-| `deleteTimer` | `id` | Delete a talk or section. |
-| `move` | `id`, `dir` (`-1` up, `1` down) | Move a talk. |
-| `addHeading` | `title` | Add a section heading. |
-| `importTimers` | `timers`: `[{title, speaker, duration}]` | Add many talks. |
-| `rename` | `name` | Rename the event. |
-| `setStart` | `time` (`"09:00"`, empty to clear) | Planned start of the event. |
-| `schedule` | `id`, `at` (ms since 1970, `null` clears) | Start a talk at a clock time. |
-| `setStyle` | any of `theme` (`dark`, `light`, `green`), `font` (`sans`, `mono`, `serif`), `size` (10 to 40), `title` (true or false) | Look of the stage screen. |
-| `questionStatus` | `id`, `status` (`pending`, `shown`, `dismissed`) | Moderate a question; `shown` puts it on stage. |
-| `setViewPassword` | `view` (`output`, `agenda`, `ask`), `password` (4 to 100 characters, empty removes) | Password for a screen. |
-| `resetViewers` | | Ask for the passwords again on every device. |
-| `rotateReadKey` | | Replace the read key. |
+| `type` | Other fields | What it does | Who |
+| --- | --- | --- | --- |
+| `start` | `id` (optional talk id) | Start or resume. | control, operator |
+| `pause` | | Pause the running timer. | control, operator |
+| `reset` | | Restart the current talk from the beginning, paused. | control, operator |
+| `next`, `prev` | | Go to the next or previous talk (section headings are skipped) and run it. | control, operator |
+| `adjust` | `seconds` (number, may be negative) | Add or remove time on the current talk. | control, operator |
+| `message` | `text`, `color`, `flash`, `visible` | Show a message on the stage screen. | control |
+| `hideMessage` | | Hide the message. | control |
+| `addTimer` | `timer`: `{title, speaker, duration (seconds), mode, linked}` | Add a talk at the end. | control |
+| `updateTimer` | `id`, any of `title`, `speaker`, `duration`, `mode` (`countdown`, `countup`, `clock`), `wrapYellow`, `wrapRed`, `linked` | Edit a talk. | control |
+| `deleteTimer` | `id` | Delete a talk or section. | control |
+| `move` | `id`, `dir` (`-1` up, `1` down) | Move a talk. | control |
+| `addHeading` | `title` | Add a section heading. | control |
+| `importTimers` | `timers`: `[{title, speaker, duration}]` | Add many talks. | control |
+| `rename` | `name` | Rename the event. | control |
+| `setStart` | `time` (`"09:00"`, empty to clear) | Planned start of the event. | control |
+| `schedule` | `id`, `at` (ms since 1970, `null` clears) | Start a talk at a clock time. | control |
+| `setStyle` | any of `theme` (`dark`, `light`, `green`), `font` (`sans`, `mono`, `serif`), `size` (10 to 40), `title` (true or false) | Look of the stage screen. | control |
+| `questionStatus` | `id`, `status` (`pending`, `shown`, `dismissed`) | Moderate a question; `shown` puts it on stage. | control, moderator |
+| `setViewPassword` | `view` (`output`, `agenda`, `ask`), `password` (4 to 100 characters, empty removes) | Password for a screen. | control |
+| `resetViewers` | | Ask for the passwords again on every device. | control |
+| `rotateReadKey` | | Replace the read key. | control |
+| `rotateRoleKey` | `role` (`operator`, `moderator`, `read`) | Replace one role's key. | control |
+
+## Keys per role
+
+```bash
+# the operator runs the show
+curl -s -X POST -H "Authorization: Bearer $OP" -d '{"type":"start"}' "$BASE/api/v1/rooms/$ROOM/actions"
+curl -s -X POST -H "Authorization: Bearer $OP" -d '{"type":"next"}' "$BASE/api/v1/rooms/$ROOM/actions"
+# the operator cannot change the agenda
+curl -s -i -X POST -H "Authorization: Bearer $OP" -d '{"type":"deleteTimer","id":"9f2c1a"}' "$BASE/api/v1/rooms/$ROOM/actions"
+# HTTP/1.1 403 ... {"error":"this key cannot do that (needs the control key)","code":"forbidden"}
+# the moderator reads the questions and sends one to the stage
+curl -s -H "Authorization: Bearer $MOD" "$BASE/api/rooms/$ROOM/questions"
+curl -s -X POST -H "Authorization: Bearer $MOD" -d '{"type":"questionStatus","id":"q1","status":"shown"}' "$BASE/api/v1/rooms/$ROOM/actions"
+# a new operator key; the old one stops working
+curl -s -X POST -H "Authorization: Bearer $CTL" -d '{"type":"rotateRoleKey","role":"operator"}' "$BASE/api/v1/rooms/$ROOM/actions"
+```
 
 ## Errors
 
@@ -94,13 +124,17 @@ Every error is JSON with an `error` text.
 | --- | --- | --- |
 | `400` | Unknown action, missing or wrong field | `{"error":"unknown action"}` |
 | `401` | No token, a wrong token, or a read key used for an action | `{"error":"invalid token","code":"unauthorized"}` or `{"error":"this token is read-only","code":"unauthorized"}` |
-| `403` | Questions list called without the control key | `{"error":"bad key","code":"forbidden"}` |
+| `403` | A role key sending an action its role cannot send, or opening a screen its role cannot open | `{"error":"this key cannot do that (needs the control key)","code":"forbidden"}` or `{"error":"this key cannot open that screen","code":"forbidden"}` |
+| `403` | Questions list called with the read key or the operator key | `{"error":"bad key","code":"forbidden"}` |
 | `404` | The room does not exist (it may have been deleted) | `{"error":"not found"}` |
 
 ```bash
 # a read key cannot start the timer
 curl -s -i -X POST -H "Authorization: Bearer $READ" -d '{"type":"start"}' "$BASE/api/v1/rooms/$ROOM/actions"
 # HTTP/1.1 401 ... {"error":"this token is read-only","code":"unauthorized"}
+# the operator key cannot open the control panel
+curl -s -i "$BASE/api/v1/rooms/$ROOM?view=control&key=$OP"
+# HTTP/1.1 403 ... {"error":"this key cannot open that screen","code":"forbidden"}
 ```
 
 ## Audience questions
@@ -111,7 +145,7 @@ curl -s -i -X POST -H "Authorization: Bearer $READ" -d '{"type":"start"}' "$BASE
 curl -s -X POST -d '{"text":"Will the slides be shared?","name":"Ana"}' "$BASE/api/rooms/$ROOM/ask"
 ```
 
-`GET $BASE/api/rooms/$ROOM/questions` with the **control key** returns `{"name":"...","questions":[{"id","text","name","at","status"}]}`.
+`GET $BASE/api/rooms/$ROOM/questions` with the **control key** or the **moderator key** returns `{"name":"...","questions":[{"id","text","name","at","status"}]}`.
 
 ```bash
 curl -s -H "Authorization: Bearer $CTL" "$BASE/api/rooms/$ROOM/questions"
