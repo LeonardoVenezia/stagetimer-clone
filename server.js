@@ -33,7 +33,7 @@ setInterval(() => { for (const r of rooms.values()) if (autoAdvance(r)) { dirty 
 const broadcast = room => {
   const cache = new Map();
   for (const c of clients.get(room.id) || []) {
-    const k = c.kind + '|' + c.role; if (!cache.has(k)) cache.set(k, `data: ${JSON.stringify({ room: stateFor(room, c.kind, c.role), now: Date.now() })}\n\n`);
+    const k = (c.view || c.kind) + '|' + c.role; if (!cache.has(k)) cache.set(k, `data: ${JSON.stringify({ room: stateFor(room, c.view || c.kind, c.role), now: Date.now() })}\n\n`);
     c.res.write(cache.get(k));
   }
 };
@@ -51,10 +51,21 @@ const roleForKey = (room, k) => !k ? null
   : room.operatorKey && k === room.operatorKey ? 'operator'
   : room.moderatorKey && k === room.moderatorKey ? 'moderator'
   : room.readKey && k === room.readKey ? 'read' : null;
+// How many screens are open right now, counted by the live connections: the control panel needs to know
+// whether the stage screen is actually up before the show starts. Only the control and operator states carry it.
+const SCREEN_OF_VIEW = { control: 'control', operator: 'operator', output: 'stage', agenda: 'agenda', ask: 'questions', moderator: 'moderator' };
+// The screen a connection is showing: what it asked for, and when it asked for nothing, what its key opens.
+const screenOf = (view, kind, role) => SCREEN_OF_VIEW[view] || SCREEN_OF_VIEW[kind] || (kind === 'full' && role === 'operator' ? 'operator' : null);
+const screensOf = room => {
+  const n = { control: 0, operator: 0, stage: 0, agenda: 0, questions: 0, moderator: 0 };
+  for (const c of clients.get(room.id) || []) if (c.screen in n) n[c.screen]++;
+  return n;
+};
 // Reduced state per view. The agenda never gets the countdown timing, the ask page only the name,
 // the moderator only the event name, and the control state is the only one that carries the keys.
 function stateFor(room, view, role = 'control') {
   const full = publicRoom(room);
+  if (view === 'control' || view === 'operator') full.screens = screensOf(room); // the two screens that show the count
   if (view === 'control') return { ...full, role, locked: Object.keys(room.passwords || {}), readKey: room.readKey, operatorKey: room.operatorKey, moderatorKey: room.moderatorKey };
   if (view === 'full' || view === 'operator') return { ...full, role, locked: Object.keys(room.passwords || {}) }; // the operator screen needs the talks and the run
   if (view === 'moderator') return { id: full.id, name: full.name, role };
@@ -208,13 +219,17 @@ http.createServer(async (req, res) => {
       const ac = access(req, url, room); if (!ac.ok) return deny(res, ac);
       const st = stateForAccess(room, ac, url.searchParams.get('view'));
       if (!st) return json(res, 403, { error: 'this key cannot open that screen', code: 'forbidden' });
-      const client = { res, kind: kindFor(ac), role: ac.role || 'view' };
+      // The screen this connection keeps receiving: what it asked for when its key may open it, else what its key opens.
+      const want = url.searchParams.get('view');
+      const view = ac.role === 'view' ? kindFor(ac) : want && canOpen(ac.role, want) ? want : ROLE_HOME[ac.role];
+      const client = { res, kind: kindFor(ac), role: ac.role || 'view', view, screen: screenOf(view, kindFor(ac), ac.role) };
       res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive' });
       res.write(`data: ${JSON.stringify({ room: st, now: Date.now() })}\n\n`);
       if (!clients.has(room.id)) clients.set(room.id, new Set());
       clients.get(room.id).add(client);
+      broadcast(room); // a screen opened: the control panel's count changes now, not on the next action
       const ka = setInterval(() => res.write(': ka\n\n'), 20000);
-      req.on('close', () => { clearInterval(ka); clients.get(room.id)?.delete(client); });
+      req.on('close', () => { clearInterval(ka); clients.get(room.id)?.delete(client); broadcast(room); }); // and a screen closed
       return;
     }
     if ((m = p.match(/^\/api\/rooms\/(\w+)\/action$/)) && req.method === 'POST') {

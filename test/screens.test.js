@@ -1,0 +1,83 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
+import fs from 'node:fs';
+
+// "Is the stage screen open?" is a question the operator asks before the show starts, and the honest
+// answer comes from the live connections, not from whether somebody has the link. This opens real
+// streams and checks the count goes up and back down.
+test('the control panel sees which screens are open, live', async () => {
+  const port = 4700 + Math.floor(Math.random() * 90), B = `http://localhost:${port}`, file = `/tmp/screens-${port}.json`;
+  for (const f of [file, file + '.secret']) fs.rmSync(f, { force: true });
+  const p = spawn('node', ['server.js'], { env: { ...process.env, PORT: port, DATA_FILE: file } }); await once(p.stdout, 'data');
+  const streams = [];
+  const sse = async url => {
+    const ctl = new AbortController(); const r = await fetch(url, { signal: ctl.signal });
+    assert.equal(r.status, 200, 'stream opens: ' + url);
+    const reader = r.body.getReader(); await reader.read(); // wait for the first frame, so the server has the client
+    const s = { close: () => ctl.abort() }; streams.push(s); return s;
+  };
+  try {
+    const { id, key: CTL } = await (await fetch(`${B}/api/rooms`, { method: 'POST', body: JSON.stringify({ timers: [{ title: 'Apertura', duration: 300 }] }) })).json();
+    const { operatorKey: OP, readKey: READ } = (await (await fetch(`${B}/api/v1/rooms/${id}`, { headers: { authorization: `Bearer ${CTL}` } })).json()).room;
+    const state = async (view = 'control', k = CTL) => (await (await fetch(`${B}/api/v1/rooms/${id}?view=${view}&key=${k}`)).json()).room;
+    const zero = { control: 0, operator: 0, stage: 0, agenda: 0, questions: 0, moderator: 0 };
+    assert.deepEqual((await state()).screens, zero, 'nothing connected yet');
+
+    const ctl = await sse(`${B}/api/rooms/${id}/events?key=${CTL}&view=control`);
+    assert.deepEqual((await state()).screens, { ...zero, control: 1 }, 'the panel counts itself');
+
+    const stage = await sse(`${B}/api/rooms/${id}/events?key=${READ}&view=output`);
+    const agenda = await sse(`${B}/api/rooms/${id}/events?key=${READ}&view=agenda`);
+    const op = await sse(`${B}/api/rooms/${id}/events?key=${OP}`);
+    const asked = await sse(`${B}/api/rooms/${id}/events?key=${READ}&view=ask`);
+    assert.deepEqual((await state()).screens, { control: 1, operator: 1, stage: 1, agenda: 1, questions: 1, moderator: 0 },
+      'each open screen is counted under its own name');
+    assert.deepEqual((await state('operator', OP)).screens, (await state()).screens, 'the operator screen sees the same count');
+
+    // the panel hears about it without asking: a frame arrives when a screen opens or closes
+    const frames = [];
+    const reader = (await fetch(`${B}/api/rooms/${id}/events?key=${CTL}&view=control`, { signal: AbortSignal.timeout(1500) })).body.getReader();
+    const dec = new TextDecoder();
+    stage.close();
+    try { for (;;) { const { value, done } = await reader.read(); if (done) break; frames.push(dec.decode(value)); } } catch {}
+    assert.ok(frames.some(f => f.includes('"stage":0')), 'a frame with the new count reaches the panel when a screen closes');
+
+    agenda.close(); op.close(); asked.close();
+    const gone = async () => { const s = (await state()).screens; return s.stage === 0 && s.agenda === 0 && s.questions === 0 && s.operator === 0 ? s : null; };
+    for (let i = 0; i < 40 && !(await gone()); i++) await new Promise(r => setTimeout(r, 50));
+    assert.deepEqual(await gone(), { ...zero, control: 1 }, 'a closed screen stops being counted');
+
+    // every frame keeps the count, not only the first one: the operator screen is fed by the stream too
+    const parse = chunk => { const line = new TextDecoder().decode(chunk).split('\n').find(l => l.startsWith('data: ')); return line ? JSON.parse(line.slice(6)) : null; };
+    const frame = async url => { const c = new AbortController(); const r = await fetch(url, { signal: c.signal }); const { value } = await r.body.getReader().read(); c.abort(); return parse(value); };
+    // the frame sent at connect goes out before the server counts the client, so take a later one
+    const opCtl = new AbortController();
+    const opReader = (await fetch(`${B}/api/rooms/${id}/events?key=${OP}&view=operator`, { signal: opCtl.signal })).body.getReader();
+    await opReader.read(); // the frame sent at connect, before the server counts this client
+    const actRes = await fetch(`${B}/api/v1/rooms/${id}/actions`, { method: 'POST', headers: { authorization: `Bearer ${CTL}` }, body: JSON.stringify({ type: 'start' }) });
+    assert.equal(actRes.status, 200, 'the action that pushes a frame');
+    const nextFrame = async (reader, ms = 4000) => {
+      const deadline = Date.now() + ms;
+      while (Date.now() < deadline) {
+        const got = await Promise.race([reader.read(), new Promise(r => setTimeout(() => r({ timeout: true }), ms))]);
+        if (got.timeout) break;
+        const d = parse(got.value); if (d?.room) return d;
+      }
+      return null;
+    };
+    const opFrame = await nextFrame(opReader); opCtl.abort();
+    assert.ok(opFrame, 'the operator stream sends a frame after an action');
+    assert.ok(opFrame.room.screens, 'the operator frame carries the count, not only the first snapshot');
+    assert.deepEqual(Object.keys(opFrame.room.screens).sort(), ['agenda', 'control', 'moderator', 'operator', 'questions', 'stage'], 'the operator screen keeps the count on every frame');
+    assert.ok(opFrame.room.screens.operator >= 1, 'and it counts the connection reading it');
+    assert.ok(!('screens' in (await frame(`${B}/api/rooms/${id}/events?key=${READ}&view=full`)).room), 'a raw reader is not told who else is watching');
+
+    // and the audience screens never get told who else is watching
+    for (const [v, k] of [['output', READ], ['agenda', READ], ['ask', READ], ['full', READ], ['moderator', CTL]]) {
+      assert.ok(!('screens' in (await state(v, k))), `the ${v} state must not carry the count`);
+    }
+    ctl.close();
+  } finally { for (const s of streams) s.close(); p.kill(); }
+});

@@ -25,6 +25,8 @@ test('every screen gets the shape it needs, and none of them gets a key', async 
     assert.equal(ctl.role, 'control');
     for (const f of ['id', 'name', 'timers', 'run', 'message', 'style', 'version', 'locked', 'readKey', 'operatorKey', 'moderatorKey', 'startAt', 'startShiftMs']) assert.ok(f in ctl, 'the control state carries ' + f);
     assert.equal(ctl.timers.length, 2); assert.equal(ctl.run.running, true); assert.deepEqual(ctl.locked, ['output']);
+    const noScreens = { control: 0, operator: 0, stage: 0, agenda: 0, questions: 0, moderator: 0 };
+    assert.deepEqual(ctl.screens, noScreens, 'the control state counts the open screens, and nothing is open in this test');
     // operator: the talks and the run, never the keys
     const op = (await get('operator', OP)).room;
     assert.equal(op.role, 'operator');
@@ -32,6 +34,7 @@ test('every screen gets the shape it needs, and none of them gets a key', async 
     for (const k of ['readKey', 'operatorKey', 'moderatorKey', 'key', 'owner']) assert.ok(!(k in op), 'the operator state must not carry ' + k);
     assert.equal(op.run.timerId, op.timers[0].id); assert.equal(op.timers[1].title, 'Charla');
     assert.equal(op.timers[0].notes, 'Esperar el video', 'the operator screen gets the notes of the current talk');
+    assert.deepEqual(op.screens, noScreens, 'the operator screen sees the same count');
     // moderator: the name and nothing else
     assert.deepEqual((await get('moderator', MOD)).room, { id, name: 'Gala', role: 'moderator' });
     // agenda: the list, no countdown timing, no scheduled start
@@ -43,11 +46,12 @@ test('every screen gets the shape it needs, and none of them gets a key', async 
     assert.deepEqual(ask.timers, []); assert.equal(ask.message.visible, false); assert.deepEqual(ask.style, {}); assert.equal(ask.name, 'Gala');
     // stage screen: the timer and the message, no keys
     const out = (await get('output', CTL)).room;
-    assert.equal(out.timers.length, 2); for (const k of ['readKey', 'operatorKey', 'moderatorKey']) assert.ok(!(k in out));
+    assert.equal(out.timers.length, 2); for (const k of ['readKey', 'operatorKey', 'moderatorKey', 'screens']) assert.ok(!(k in out));
     // read key: the raw room, no keys anywhere in it
     const rd = (await get('full', READ)).room;
     assert.equal(rd.role, 'read'); assert.equal(rd.timers.length, 2);
     for (const k of [CTL, OP, MOD, READ]) assert.ok(!JSON.stringify(rd).includes(k), 'the read state must not contain a key');
+    assert.ok(!('screens' in rd), 'the raw state does not tell a reader who else is watching');
     // current is computed for the screens that show timing, and withheld from the moderator
     const cur = (await get('operator', OP)).current;
     assert.equal(cur.title, 'Apertura'); assert.equal(cur.running, true); assert.ok(cur.remainingMs > 0 && cur.remainingMs <= 300000);

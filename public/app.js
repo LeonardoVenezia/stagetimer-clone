@@ -20,6 +20,15 @@ const KEY_TEXT = { operator: ['opKey', 'opKeyD'], moderator: ['modKey', 'modKeyD
 // Timing readout (time of day, over/under, planned and estimated finish) and the room progress bar.
 const readoutHtml = () => `<div class="readout"><span class="tod" id="tod">--:--</span><button id="ou" class="ou" title="${t('fixDelayH')}">—</button><span>${t('endsAt')} <b id="ends">—</b></span><span>${t('estT')} <b id="est">—</b></span></div>`;
 const progHtml = () => `<div class="prog"><div id="pg" class="bar" style="width:0%"></div></div><div class="left" id="left"></div>`;
+// Who is actually watching: the server counts the live connections, so this says "the stage screen is open",
+// not "somebody has the link". Only the control panel and the operator screen get this.
+const screensHtml = () => {
+  const s = room.screens; if (!s) return '';
+  const items = [['stage', t('sStage')], ['agenda', t('sAgenda')], ['questions', t('sQuestions')], ['operator', t('sOperator')]];
+  const on = items.filter(([k]) => s[k] > 0);
+  return on.length ? `<div class="screens on">${t('screensOn')}: ${on.map(([k, l]) => `${l}${s[k] > 1 ? ' ×' + s[k] : ''}`).join(' · ')}</div>`
+    : `<div class="screens">${t('screensNone')}</div>`;
+};
 const bindOU = () => { const b = $('#ou'); if (b) b.onclick = () => { if (confirm(t('fixDelayAsk'))) act({ type: 'fixDelay' }); }; };
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const types = () => ({ countdown: t('tCountdown'), countup: t('tCountup'), clock: t('tClock') });
@@ -116,7 +125,7 @@ function render() {
     app.innerHTML = `<header class="top"><b>Timedstage</b><span>${t('opT')}</span>${langSel()}</header><main class="op">
       <div id="status" class="status"></div>${readoutHtml()}<div id="big" class="big sm"></div><div id="curNotes" class="curnotes"></div>
       <div class="opbtns">${room.run.running ? `<button data-a="pause" class="primary">${t('pause')}</button>` : `<button data-a="start" class="primary">${t('start')}</button>`}<button data-a="next">${t('next')}</button></div>
-      <div class="opbtns small"><button data-a="prev">${t('prev')}</button><button data-a="adj" data-s="-60">${t('minus1')}</button><button data-a="adj" data-s="60">${t('plus1')}</button></div>${progHtml()}
+      <div class="opbtns small"><button data-a="prev">${t('prev')}</button><button data-a="adj" data-s="-60">${t('minus1')}</button><button data-a="adj" data-s="60">${t('plus1')}</button></div>${progHtml()}${screensHtml()}
       <ol class="agenda">${room.timers.map(x => x.heading ? `<li class="hd"><b>${esc(x.title)}</b></li>` : `<li class="${x.id === cur ? 'cur' : ''}" data-id="${x.id}"><div><b>${esc(x.title)}</b>${x.speaker ? ` <span class="sp">${esc(x.speaker)}</span>` : ''}</div><div class="row"><span class="dur">${durText(x.duration)}</span><button data-a="startid" aria-label="${t('runTalk')}">▶</button></div></li>`).join('')}</ol></main>`;
     bindLang(); bindOU();
     app.querySelectorAll('[data-a]').forEach(b => b.onclick = () => { const k = b.dataset.a, id = b.closest('[data-id]')?.dataset.id;
@@ -180,7 +189,7 @@ function render() {
             <button data-a="prev">${t('prev')}</button><button data-a="reset">${t('reset')}</button>
             <button data-a="adj" data-s="60">${t('plus1')}</button><button data-a="adj" data-s="-60">${t('minus1')}</button></div></details>
         </div>
-        ${progHtml()}
+        ${progHtml()}${screensHtml()}
       </section>
 
       <section><h2>${t('schedule')}</h2>

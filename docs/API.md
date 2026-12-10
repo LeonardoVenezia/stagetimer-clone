@@ -57,6 +57,8 @@ Answer `200`:
 }
 ```
 
+With the **control key or the operator key** the room also carries `screens`: how many screens are open right now, counted from the live connections, as `{"control":1,"operator":0,"stage":1,"agenda":0,"questions":0,"moderator":0}`. It answers "is the stage screen actually open?" before a show starts. It counts connections, not people, so a tab that lost the connection stops counting; a tab left open on another desk keeps counting. The audience screens never receive it.
+
 `current` is the timer on the stage right now, computed by the server. `phase` is `normal`, `yellow`, `red`, `overtime`, `clock` or `idle`. `remainingMs` is negative when over time. `current` is `null` when nothing was started. `duration` is in seconds.
 
 Without a token you get the public stage screen view of a room that has no passwords. A room with passwords answers `401` to that.
@@ -156,6 +158,8 @@ curl -s -H "Authorization: Bearer $CTL" "$BASE/api/rooms/$ROOM/questions"
 ## Live updates
 
 `GET $BASE/api/rooms/$ROOM/events?key=<read key>` is a Server-Sent Events stream. Each message is `data: {"room":{...},"now":...}` and arrives on every change. Use the `now` field to correct your clock against the server's.
+
+Open the stream with `&view=control` or `&view=operator` and the frames carry `screens`. A frame also goes out when a screen opens or closes, so the count on the control panel changes without waiting for the next action.
 
 ## Limits
 

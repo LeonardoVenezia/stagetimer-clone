@@ -16,6 +16,7 @@ Create a room on the home page. You get a private control link (with key) and pu
 - Start / pause / reset / next / prev / ±1 min, planned start time, scheduled start per talk, linked talks
 - **Timing readout** (control panel and operator screen): time of day, Over/Under against the plan, planned end, estimated finish, and a room progress bar with the time left. Click the over/under to accept a delay: it goes back to zero and the planned times move with it.
 - Wrap-up colours (yellow/red), overtime flashing, beeps on the stage screen
+- "Screens connected": the control panel and the operator screen show which screens are open right now (stage, agenda, questions, operator), counted from the live connections, so you know the stage screen is really up before the show starts
 - Messages to the stage (colour, flash, quick messages) and audience questions with a moderator screen
 - Per-screen passwords (stage, agenda, questions), stored as scrypt hashes, plus "ask for the password again on every device"
 - Stage screen look: theme, font, digit size, title; options in the link still override
