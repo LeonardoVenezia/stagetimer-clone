@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, execSync } from 'node:child_process';
 import { once } from 'node:events';
+import fs from 'node:fs';
 
 const chrome = ['google-chrome', 'chromium', 'chromium-browser'].find(b => { try { execSync(`which ${b}`, { stdio: 'ignore' }); return true; } catch { return false; } });
 const skip = !chrome || typeof WebSocket === 'undefined' ? 'needs Chrome and Node >= 22' : false;
@@ -169,5 +170,81 @@ test('a room that is gone tells the truth instead of blaming the link', { skip, 
     assert.match(badText, /This key is not one of this room's keys/, `a wrong key on a live room says that, got: ${badText}`);
     assert.match(await alive.ev(`document.body.innerText`), /Event name|Share|control/i, 'a live room with its own key still opens');
     stage.close(); mod.close(); nokey.close(); badkey.close(); alive.close();
+  } finally { br.kill(); srv.kill(); }
+});
+
+test('the stage screen says when the feed is gone, freezes the clock, and comes back by itself', { skip, timeout: 120000 }, async () => {
+  const sp = 3500 + Math.floor(Math.random() * 90), cp = sp + 400, file = `/tmp/e2e-link-${sp}.json`;
+  const env = { ...process.env, PORT: String(sp), DATA_FILE: file };
+  let srv = spawn('node', ['server.js'], { env });
+  await once(srv.stdout, 'data');
+  const br = spawn(chrome, ['--headless=new', '--no-sandbox', '--disable-gpu', `--remote-debugging-port=${cp}`, `--user-data-dir=/tmp/e2e-link-${cp}`, 'about:blank'], { stdio: 'ignore' });
+  try {
+    for (let i = 0; i < 50; i++) { try { await fetch(`http://localhost:${cp}/json/version`); break; } catch { await sleep(200); } }
+    const { id, key } = await (await fetch(`http://localhost:${sp}/api/rooms`, { method: 'POST', body: JSON.stringify({ timers: [{ title: 'Charla', duration: 1200 }] }) })).json();
+    const st = (await (await fetch(`http://localhost:${sp}/api/v1/rooms/${id}`, { headers: { authorization: `Bearer ${key}` } })).json()).room;
+    await fetch(`http://localhost:${sp}/api/v1/rooms/${id}/actions`, { method: 'POST', headers: { authorization: `Bearer ${key}` }, body: '{"type":"start"}' });
+    const out = await page(cp, `http://localhost:${sp}/r/${id}/output`);
+    const op = await page(cp, `http://localhost:${sp}/r/${id}/operator?key=${st.operatorKey}`);
+    const mod = await page(cp, `http://localhost:${sp}/r/${id}/moderate?key=${st.moderatorKey}`);
+    await sleep(2000);
+    // connected
+    assert.equal(await out.ev(`document.body.dataset.link`), 'live', 'the screen knows it is connected');
+    assert.equal(await out.ev(`document.querySelector('#linkbar') === null`), true, 'and says nothing about the link');
+    const a = await out.ev(`document.querySelector('#big').textContent`); await sleep(1600);
+    const b = await out.ev(`document.querySelector('#big').textContent`);
+    assert.notEqual(a, b, 'the clock runs while connected');
+    // the server goes away: the three screens must say so
+    srv.kill('SIGTERM');
+    await sleep(6000);
+    const outState = await out.ev(`document.body.dataset.link`);
+    assert.ok(['lost', 'closed'].includes(outState), `after the drop the screen is not live, got ${outState}`);
+    const bar = await out.ev(`document.querySelector('#linkbar')?.textContent || ''`);
+    assert.match(bar, /No connection/, `the stage screen says the connection is gone, got "${bar}"`);
+    assert.equal(await out.ev(`!!document.querySelector('#linkbar')`), true, 'the operator screen says it too');
+    assert.equal(await op.ev(`!!document.querySelector('#linkbar')`), true, 'operator screen');
+    assert.equal(await mod.ev(`!!document.querySelector('#linkbar')`), true, 'moderator screen');
+    // the clock is frozen, not counting down on the browser's own clock
+    const c1 = await out.ev(`document.querySelector('#big').textContent`); await sleep(2000);
+    const c2 = await out.ev(`document.querySelector('#big').textContent`);
+    assert.equal(c1, c2, `the clock stops when the feed is gone, got ${c1} then ${c2}`);
+    // the server comes back with the same data: the screen recovers and resyncs
+    srv = spawn('node', ['server.js'], { env });
+    await once(srv.stdout, 'data');
+    let back = null;
+    for (let i = 0; i < 30; i++) { await sleep(500); if (await out.ev(`document.body.dataset.link`) === 'live') { back = i; break; } }
+    assert.ok(back !== null, 'the screen reconnects on its own');
+    assert.equal(await out.ev(`document.querySelector('#linkbar') === null`), true, 'and the warning goes away');
+    const d = await out.ev(`document.querySelector('#big').textContent`);
+    assert.notEqual(d, c2, `the clock resyncs with the server instead of staying where it froze, got ${d}`);
+    await sleep(1600);
+    assert.notEqual(await out.ev(`document.querySelector('#big').textContent`), d, 'and it runs again');
+    out.close(); op.close(); mod.close();
+  } finally { br.kill(); srv.kill(); }
+});
+
+test('a screen left open when the room is lost ends up saying the room is gone', { skip, timeout: 120000 }, async () => {
+  const sp = 3600 + Math.floor(Math.random() * 90), cp = sp + 400, file = `/tmp/e2e-gone2-${sp}.json`;
+  const env = { ...process.env, PORT: String(sp), DATA_FILE: file };
+  let srv = spawn('node', ['server.js'], { env });
+  await once(srv.stdout, 'data');
+  const br = spawn(chrome, ['--headless=new', '--no-sandbox', '--disable-gpu', `--remote-debugging-port=${cp}`, `--user-data-dir=/tmp/e2e-gone2-${cp}`, 'about:blank'], { stdio: 'ignore' });
+  try {
+    for (let i = 0; i < 50; i++) { try { await fetch(`http://localhost:${cp}/json/version`); break; } catch { await sleep(200); } }
+    const { id, key } = await (await fetch(`http://localhost:${sp}/api/rooms`, { method: 'POST', body: '{}' })).json();
+    await fetch(`http://localhost:${sp}/api/v1/rooms/${id}/actions`, { method: 'POST', headers: { authorization: `Bearer ${key}` }, body: '{"type":"start"}' });
+    const out = await page(cp, `http://localhost:${sp}/r/${id}/output`);
+    await sleep(2000);
+    assert.equal(await out.ev(`document.body.dataset.link`), 'live');
+    // the demo sleeps: the process dies and comes back with nothing in memory
+    srv.kill('SIGTERM');
+    await sleep(4000);
+    fs.rmSync(file, { force: true });
+    srv = spawn('node', ['server.js'], { env });
+    await once(srv.stdout, 'data');
+    let text = '';
+    for (let i = 0; i < 40; i++) { await sleep(500); text = await out.ev(`document.body.innerText`); if (/no longer exists/i.test(text)) break; }
+    assert.match(text, /This room no longer exists/, `the screen left open ends up saying the room is gone, got: ${text.slice(0, 160)}`);
+    out.close();
   } finally { br.kill(); srv.kill(); }
 });

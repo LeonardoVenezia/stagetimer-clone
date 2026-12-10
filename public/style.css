@@ -124,3 +124,9 @@ button.bo.on{background:#3a1d22;border-color:#7d2f3a;color:#ffb3bd}
 .boend{font-size:.85em;color:#ffb3bd;text-align:center;margin:4px 0 0}
 .screens{font-size:.85em;color:#9aa1ad;text-align:center;margin:8px 0 2px}
 .screens.on{color:#5fd38d}
+#linkbar{position:fixed;top:0;left:0;right:0;z-index:60;background:#5a1b22;color:#ffd7dc;border-bottom:1px solid #8a2a35;padding:8px 14px;font-size:.95em;text-align:center}
+#linkbar[data-state=retrying]{background:#3a3320;border-bottom-color:#6b5a2a;color:#f0dfae}
+body.nolink #big{opacity:.3}
+body.nolink .out{filter:saturate(.6)}
+body.nolink button[data-a]{opacity:.45;pointer-events:none}
+body.nolink .status{opacity:.5}

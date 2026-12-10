@@ -13,7 +13,30 @@ const opt = () => { const st = room?.style || {}, th = qs.get('theme') || st.the
   return { theme: ['light', 'green'].includes(th) ? th : 'dark', title: qs.has('title') ? qs.get('title') !== '0' : st.title !== false,
     size: Math.min(100, Math.max(10, +qs.get('size') || st.size || 22)), font: st.font || 'sans' }; };
 let room = null, offset = 0, pending = false;
-const now = () => Date.now() + offset;
+// What the feed from the server is doing right now: live, retrying (the browser is reconnecting), lost (it has
+// been down long enough that the screen is not the truth anymore) or closed (the browser gave up).
+let link = 'live', frozenAt = 0, graceTimer = null, probing = false;
+const now = () => (link === 'lost' || link === 'closed') && frozenAt ? frozenAt : Date.now() + offset;
+// A screen that keeps counting while the server is gone is lying to whoever is on stage. When the feed drops,
+// the number stops where it was, the screen says so, and it goes back on its own when the feed returns.
+const LINK_TEXT = { retrying: 'linkRetry', lost: 'linkLost', closed: 'linkClosed' };
+function setLink(s) {
+  if (s === link) return;
+  link = s; clearTimeout(graceTimer); graceTimer = null;
+  if (s === 'retrying') graceTimer = setTimeout(() => { if (link === 'retrying') setLink('lost'); }, 2500);
+  if (s === 'lost' || s === 'closed') frozenAt = frozenAt || Date.now() + offset;
+  if (s === 'live') frozenAt = 0;
+  drawLink(); if (room) render();
+}
+function drawLink() {
+  document.body.dataset.link = link;
+  document.body.classList.toggle('nolink', link === 'lost' || link === 'closed');
+  let b = document.getElementById('linkbar');
+  if (link === 'live') { if (b) b.remove(); return; }
+  if (!b) { b = document.createElement('div'); b.id = 'linkbar'; b.setAttribute('role', 'status'); document.body.appendChild(b); }
+  b.dataset.state = link;
+  b.textContent = t(LINK_TEXT[link] || 'linkLost');
+}
 const act = action => fetch(`/api/rooms/${parts[1]}/action`, { method: 'POST', body: JSON.stringify({ key, action }) });
 // Panel text for the key of each role (roles.js decides which roles there are).
 const KEY_TEXT = { operator: ['opKey', 'opKeyD'], moderator: ['modKey', 'modKeyD'], read: ['readKey', 'readKeyD'] };
@@ -98,14 +121,33 @@ if (parts[0] === 'login') {
   const pageView = { control: 'control', operator: 'operator', moderate: 'moderator', output: 'output', agenda: 'agenda', ask: 'ask' }[parts[2]] || 'full';
   const needsKey = parts[2] === 'control' || parts[2] === 'operator' || parts[2] === 'moderate'; // screens that are useless without a key
   const vq = `?view=${pageView}&key=${encodeURIComponent(key || '')}`;
-  const startEvents = () => { const es = new EventSource(`/api/rooms/${parts[1]}/events${vq}`); es.onmessage = e => { const d = JSON.parse(e.data); offset = d.now - Date.now(); room = d.room; render(); }; };
+  drawLink();
+  const startEvents = () => {
+    const es = new EventSource(`/api/rooms/${parts[1]}/events${vq}`);
+    es.onopen = () => setLink('live');
+    es.onmessage = e => { const d = JSON.parse(e.data); offset = d.now - Date.now(); room = d.room; setLink('live'); render(); };
+    es.onerror = () => {
+      if (es.readyState === 2) { setLink('closed'); probeRoom(); return; }
+      if (link === 'live') setLink('retrying'); // the browser retries on its own; the grace timer decides when to say it is lost
+    };
+  };
+  // The browser stops retrying after the server answers with something that is not a feed. Ask once: if the room
+  // is gone, say that; if it is still there, open the feed again.
+  const probeRoom = async () => {
+    if (probing) return; probing = true;
+    const r = await fetch(`/api/v1/rooms/${parts[1]}${vq}`).catch(() => null);
+    const d = r ? await r.json().catch(() => ({})) : {};
+    probing = false;
+    if (r && r.status === 404 && d.code === 'room_gone') { setLink('live'); return goneView(parts[2] === 'moderate'); }
+    setTimeout(() => { setLink('retrying'); startEvents(); }, 3000);
+  };
   fetch(`/api/v1/rooms/${parts[1]}${vq}`).then(async r => { const d = await r.json().catch(() => ({}));
     if (r.ok) { offset = d.now - Date.now(); room = d.room; render(); startEvents(); setInterval(() => room && tick(), 200); }
     else if (d.needsPassword) pwForm(d.view);
     else if (r.status === 403) app.innerHTML = `<main><h1>${t('keyNotFor')}</h1><p>${t('keyNotForD')}</p><p><a href="/">${t('goHome')}</a></p></main>`;
     else if (d.code === 'room_gone' && (key || !needsKey)) goneView(parts[2] === 'moderate'); // the link is right, the room behind it is not there anymore
     else if (key && d.code === 'unauthorized') badKeyView(); // the room is alive but this key is not one of its keys
-    else app.innerHTML = `<main><h1>${t('notCtl')}</h1><p>${t('notCtlD')}</p><p><a href="/">${t('goHome')}</a></p></main>`; }).catch(() => {});
+    else app.innerHTML = `<main><h1>${t('notCtl')}</h1><p>${t('notCtlD')}</p><p><a href="/">${t('goHome')}</a></p></main>`; }).catch(() => { if (!room) { setLink('lost'); app.innerHTML = `<main class="auth"><h1>${t('linkClosed')}</h1><p class="hint">${t('linkLostD')}</p><p><a href="/">${t('goHome')}</a></p></main>`; } });
   // never rebuild the page while the user is typing in a field
   document.addEventListener('focusout', () => setTimeout(() => { if (pending && !editing()) render(); }, 50));
 }
@@ -151,19 +193,19 @@ function render() {
     const base = `${location.origin}/r/${room.id}`;
     const open = new Set([...app.querySelectorAll('details[open]')].map(d => d.dataset.k));
     if (qs.get('welcome') && !render.seen) { open.add('guide'); render.seen = true; }
-    const link = (label, desc, url, secret) => `<div class="share"><div><b>${label}</b><div class="hint">${desc}</div><input readonly value="${esc(url)}" onfocus="this.select()"></div><div class="sbtns"><button data-copy="${esc(url)}">${t('copy')}</button>${secret ? '' : `<a class="btn" href="${esc(url)}" target="_blank" rel="noopener">${t('open')}</a>`}</div></div>`;
+    const shareLink = (label, desc, url, secret) => `<div class="share"><div><b>${label}</b><div class="hint">${desc}</div><input readonly value="${esc(url)}" onfocus="this.select()"></div><div class="sbtns"><button data-copy="${esc(url)}">${t('copy')}</button>${secret ? '' : `<a class="btn" href="${esc(url)}" target="_blank" rel="noopener">${t('open')}</a>`}</div></div>`;
     const pl = plan(room);
     const running = room.run.running, msgOn = room.message.visible;
     app.innerHTML = `<header class="top"><b>Timedstage</b><span>${t('control')}</span>${langSel()}</header><main>
       <input id="name" value="${esc(room.name)}" class="name" placeholder="${t('eventName')}" aria-label="${t('eventName')}">
 
       <details class="card" data-k="share"><summary><b>${t('shareT')}</b> <span class="hint">${t('shareS')}</span></summary>
-        ${link(t('stageScreen'), t('stageD'), base + '/output')}
-        ${link(t('agenda'), t('agendaD'), base + '/agenda')}
-        ${link(t('opT'), t('opD'), `${base}/operator?key=${room.operatorKey}`, true)}
-        ${link(t('askT'), t('askD'), base + '/ask')}
-        ${link(t('modT'), t('modD'), `${base}/moderate?key=${room.moderatorKey}`, true)}
-        ${link(t('ctlLink'), t('ctlD'), `${base}/control?key=${key}`, true)}
+        ${shareLink(t('stageScreen'), t('stageD'), base + '/output')}
+        ${shareLink(t('agenda'), t('agendaD'), base + '/agenda')}
+        ${shareLink(t('opT'), t('opD'), `${base}/operator?key=${room.operatorKey}`, true)}
+        ${shareLink(t('askT'), t('askD'), base + '/ask')}
+        ${shareLink(t('modT'), t('modD'), `${base}/moderate?key=${room.moderatorKey}`, true)}
+        ${shareLink(t('ctlLink'), t('ctlD'), `${base}/control?key=${key}`, true)}
         <p class="hint">${t('opts')}: <code>?theme=light</code> or <code>?theme=green</code>, <code>&amp;title=0</code>, <code>&amp;size=30</code>.</p>
       </details>
       <details class="card" data-k="look"><summary><b>${t('lookT')}</b> <span class="hint">${t('lookS')}</span></summary>
@@ -241,6 +283,7 @@ function render() {
     $('#mc').value = room.message.color;
     bindControls(); bindLang(); bindOU(); growNotes();
   }
+  drawLink();
   tick();
 }
 // A note is up to 500 characters, so the field grows with what is typed instead of hiding it behind a scrollbar.
@@ -287,7 +330,10 @@ function modView() {
   let stopped = false; // a room that is not there anymore is not worth asking every 3 seconds
   const load = async () => {
     if (editing() || stopped) return;
-    const r = await fetch(`/api/rooms/${parts[1]}/questions?key=${encodeURIComponent(key || '')}`);
+    let r;
+    try { r = await fetch(`/api/rooms/${parts[1]}/questions?key=${encodeURIComponent(key || '')}`); }
+    catch { setLink('lost'); return; } // the server is not answering: say so instead of showing a list that stopped moving
+    setLink('live');
     if (!r.ok) {
       stopped = true;
       const d = await r.json().catch(() => ({}));
@@ -315,7 +361,7 @@ function tick() {
   const key2 = (d.timer?.id || '') + d.phase;
   if (parts[2] === 'output' && key2 !== lastPhase) { if (lastPhase !== null && d.running) { if (d.phase === 'red') beep(660, 200); if (d.phase === 'overtime') beep(440, 600); } lastPhase = key2; }
   big.textContent = timerText(d); big.className = 'big ' + (parts[2] === 'output' ? '' : 'sm ') + (d.phase || '');
-  if (parts[2] === 'output') { const o = opt(); document.body.className = o.theme; big.style.fontSize = (d.phase === 'clock' || big.textContent.length > 5 ? o.size * 0.62 : o.size) + 'vw'; }
+  if (parts[2] === 'output') { const o = opt(); document.body.classList.remove('dark', 'light', 'green'); document.body.classList.add(o.theme); big.style.fontSize = (d.phase === 'clock' || big.textContent.length > 5 ? o.size * 0.62 : o.size) + 'vw'; }
   const ttl = $('#ttl'); if (ttl) ttl.textContent = d.timer ? `${d.timer.title}${d.timer.speaker ? ' · ' + d.timer.speaker : ''}` : '';
   const info = runInfo(room, now());
   const tod = $('#tod'); if (tod) tod.textContent = new Date(now()).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
